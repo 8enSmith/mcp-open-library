@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Security
+- Updated `minimatch` to `11.0.11` in the lockfile, fixing [CVE-2026-141514](https://github.com/advisories/GHSA-3924-r96c-gp9w). Development dependency only
+
 ## [1.3.0] - 2026-11-21
 ### Added
 - `get_work`, which returns a work's full record: description, subjects, first publication date, cover, excerpts, links and authors with their names. The `open_library_work_key` returned by the search tools can now be looked up
