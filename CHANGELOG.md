@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Security
+- Updated `cross-spawn` to `7.1.2` in the lockfile, fixing [CVE-2026-137199](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [CVE-2026-137198](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) and [CVE-2026-137197](https://github.com/advisories/GHSA-w3gc-668g-rf8f). None was reachable from this server: all three affect Windows only, and `@modelcontextprotocol/sdk` uses `cross-spawn` only in its client transport
+
 ## [1.3.1] - 2026-12-08
 ### Security
 - Updated `minimatch` to `11.0.11` in the lockfile, fixing [CVE-2026-141514](https://github.com/advisories/GHSA-3924-r96c-gp9w). Development dependency only
