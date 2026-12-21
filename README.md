@@ -4,6 +4,7 @@
 [![Socket Badge](https://badge.socket.dev/npm/package/mcp-open-library)](https://socket.dev/npm/package/mcp-open-library)
 [![Trust Score](https://archestra.ai/mcp-catalog/api/badge/quality/8enSmith/mcp-open-library)](https://archestra.ai/mcp-catalog/8ensmith__mcp-open-library)
 [![Listed on MCP ServerList](https://mcp-serverlist.com/api/badge/mcp-open-library)](https://mcp-serverlist.com/mcp/mcp-open-library)
+[![Listed on clauderules.net](https://clauderules.net/api/badge/8ensmith-mcp-open-library)](https://clauderules.net/mcp/8ensmith-mcp-open-library)
 [![NPM](https://nodei.co/npm/mcp-open-library.png?mini=true)](https://npmjs.org/package/mcp-open-library)
 
 A Model Context Protocol (MCP) server for the Open Library API that enables AI assistants to search for book and author information.
