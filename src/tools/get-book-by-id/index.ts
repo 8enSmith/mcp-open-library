@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { isNotFound, parseArgs, toErrorResult } from "../../utils/errors.js";
+import { isNotFound, toErrorResult } from "../../utils/errors.js";
 import { errorTextResult, jsonResult } from "../../utils/results.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import {
   BookDetails,
@@ -22,13 +22,10 @@ export const GetBookByIdArgsSchema = z.object({
     .describe("The value of the identifier."),
 });
 
-const handleGetBookById: ToolHandler = async (args, clients) => {
-  const { idType, idValue } = parseArgs(
-    GetBookByIdArgsSchema,
-    args,
-    "get_book_by_id",
-  );
-
+const handleGetBookById: ToolHandler<typeof GetBookByIdArgsSchema> = async (
+  { idType, idValue },
+  clients,
+) => {
   const apiUrl = `/api/volumes/brief/${idType}/${idValue}.json`;
 
   try {
@@ -99,7 +96,7 @@ const handleGetBookById: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getBookByIdTool: ToolDefinition = {
+export const getBookByIdTool = defineTool({
   name: "get_book_by_id",
   title: "Get book by identifier",
   description:
@@ -107,6 +104,4 @@ export const getBookByIdTool: ToolDefinition = {
   schema: GetBookByIdArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetBookById,
-};
-
-export { handleGetBookById };
+});

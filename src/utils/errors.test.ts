@@ -1,54 +1,14 @@
 import { AxiosError } from "axios";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { z } from "zod";
 
 import { axiosErrorWithStatus } from "../test-support/axios-error.js";
 
 import {
   describeError,
-  InvalidArgumentsError,
   isNotFound,
-  parseArgs,
   toErrorResult,
   toToolError,
 } from "./errors.js";
-
-describe("parseArgs", () => {
-  const schema = z.object({
-    name: z.string().min(1, { message: "Name cannot be empty" }),
-    count: z.number().int().default(1),
-  });
-
-  it("returns the parsed value, applying defaults", () => {
-    expect(parseArgs(schema, { name: "ok" }, "some_tool")).toEqual({
-      name: "ok",
-      count: 1,
-    });
-  });
-
-  it("throws InvalidArgumentsError", () => {
-    try {
-      parseArgs(schema, { name: "" }, "some_tool");
-      expect.unreachable("expected parseArgs to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(InvalidArgumentsError);
-    }
-  });
-
-  it("formats issues as `path: message`, joined by commas", () => {
-    expect(() =>
-      parseArgs(schema, { name: "", count: 1.5 }, "some_tool"),
-    ).toThrow(
-      "Invalid arguments for some_tool: name: Name cannot be empty, count: Invalid input: expected int, received number",
-    );
-  });
-
-  it("uses an empty path for root-level issues", () => {
-    expect(() => parseArgs(schema, null, "some_tool")).toThrow(
-      "Invalid arguments for some_tool: : Invalid input: expected object, received null",
-    );
-  });
-});
 
 describe("isNotFound", () => {
   it("is true only for axios errors carrying a 404", () => {
@@ -122,27 +82,6 @@ describe("toToolError", () => {
   // Per the MCP spec, a tool's own errors belong in the result with
   // isError: true so the model can see them and self-correct — not as a
   // JSON-RPC error, which the client would raise before the model sees it.
-  it("turns rejected arguments into a tool error carrying the message verbatim", () => {
-    const error = new InvalidArgumentsError(
-      "Invalid arguments for some_tool: limit: Too big: expected number to be <=50",
-    );
-
-    expect(toToolError(error, "some_tool")).toEqual({
-      content: [
-        {
-          type: "text",
-          text: "Invalid arguments for some_tool: limit: Too big: expected number to be <=50",
-        },
-      ],
-      isError: true,
-    });
-  });
-
-  it("does not log rejected arguments, which are the caller's mistake", () => {
-    toToolError(new InvalidArgumentsError("nope"), "some_tool");
-    expect(console.error).not.toHaveBeenCalled();
-  });
-
   it("turns an unexpected throw into a tool error and logs it", () => {
     const error = new TypeError("cannot read properties of undefined");
 

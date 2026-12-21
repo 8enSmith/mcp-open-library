@@ -3,18 +3,26 @@ import { z } from "zod";
 
 import { OpenLibraryClients } from "../utils/http.js";
 
-export type ToolHandler = (
-  args: unknown,
+export type ToolHandler<S extends z.ZodObject> = (
+  args: z.output<S>,
   clients: OpenLibraryClients,
 ) => Promise<CallToolResult>;
 
-export interface ToolDefinition {
+interface TypedToolDefinition<S extends z.ZodObject> {
   name: string;
   title: string;
   description: string;
-  schema: z.ZodType;
+  schema: S;
   annotations?: ToolAnnotations;
-  handler: ToolHandler;
+  handler: ToolHandler<S>;
+}
+
+export type ToolDefinition = TypedToolDefinition<z.ZodObject>;
+
+export function defineTool<S extends z.ZodObject>(
+  tool: TypedToolDefinition<S>,
+): ToolDefinition {
+  return tool as unknown as ToolDefinition;
 }
 
 /**

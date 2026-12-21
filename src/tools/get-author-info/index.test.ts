@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { axiosErrorWithStatus } from "../../test-support/axios-error.js";
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
+import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
 
-import { handleGetAuthorInfo } from "./index.js";
+import { GetAuthorInfoArgsSchema, getAuthorInfoTool } from "./index.js";
 
 describe("handleGetAuthorInfo", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -28,7 +29,8 @@ describe("handleGetAuthorInfo", () => {
     };
     get.mockResolvedValue({ data: mockAuthorData });
 
-    const result = await handleGetAuthorInfo(
+    const result = await invokeTool(
+      getAuthorInfoTool,
       { author_key: "OL26320A" },
       clients,
     );
@@ -52,7 +54,8 @@ describe("handleGetAuthorInfo", () => {
       },
     });
 
-    const result = await handleGetAuthorInfo(
+    const result = await invokeTool(
+      getAuthorInfoTool,
       { author_key: "OL27346A" },
       clients,
     );
@@ -74,30 +77,29 @@ describe("handleGetAuthorInfo", () => {
     ]);
   });
 
-  it("should reject for invalid author key format", async () => {
-    await expect(
-      handleGetAuthorInfo({ author_key: "invalid-key" }, clients),
-    ).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_author_info: author_key: Author key must be in the format OL<number>A",
-      ),
-    );
-  });
-
-  it("should reject for empty author key", async () => {
-    await expect(
-      handleGetAuthorInfo({ author_key: "" }, clients),
-    ).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_author_info: author_key: Author key cannot be empty, author_key: Author key must be in the format OL<number>A",
-      ),
-    );
+  describe("GetAuthorInfoArgsSchema", () => {
+    it.each([
+      [
+        { author_key: "invalid-key" },
+        ["author_key: Author key must be in the format OL<number>A"],
+      ],
+      [
+        { author_key: "" },
+        [
+          "author_key: Author key cannot be empty",
+          "author_key: Author key must be in the format OL<number>A",
+        ],
+      ],
+    ])("rejects %j", (args, issues) => {
+      expect(schemaIssues(GetAuthorInfoArgsSchema, args)).toEqual(issues);
+    });
   });
 
   it("should return an error message for a 404 Not Found response", async () => {
     get.mockRejectedValue(axiosErrorWithStatus(404, "Not Found"));
 
-    const result = await handleGetAuthorInfo(
+    const result = await invokeTool(
+      getAuthorInfoTool,
       { author_key: "OL00000A" },
       clients,
     );
@@ -111,7 +113,8 @@ describe("handleGetAuthorInfo", () => {
   it("should report the status for other Axios errors", async () => {
     get.mockRejectedValue(axiosErrorWithStatus(500, "Internal Server Error"));
 
-    const result = await handleGetAuthorInfo(
+    const result = await invokeTool(
+      getAuthorInfoTool,
       { author_key: "OL12345A" },
       clients,
     );
@@ -128,7 +131,8 @@ describe("handleGetAuthorInfo", () => {
   it("should return a generic error message for non-Axios errors", async () => {
     get.mockRejectedValue(new Error("Network Error"));
 
-    const result = await handleGetAuthorInfo(
+    const result = await invokeTool(
+      getAuthorInfoTool,
       { author_key: "OL98765A" },
       clients,
     );
@@ -142,7 +146,8 @@ describe("handleGetAuthorInfo", () => {
   it("should return a message if API returns 200 but no data", async () => {
     get.mockResolvedValue({ data: null });
 
-    const result = await handleGetAuthorInfo(
+    const result = await invokeTool(
+      getAuthorInfoTool,
       { author_key: "OL11111A" },
       clients,
     );

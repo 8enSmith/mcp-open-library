@@ -1,12 +1,14 @@
+import { CallToolResult } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { axiosErrorWithStatus } from "../../test-support/axios-error.js";
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
+import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
 
-import { handleGetBookCover } from "./index.js";
+import { GetBookCoverArgsSchema, getBookCoverTool } from "./index.js";
 
-function coverText(result: Awaited<ReturnType<typeof handleGetBookCover>>) {
+function coverText(result: CallToolResult) {
   return (result.content[0] as { type: "text"; text: string }).text;
 }
 
@@ -23,7 +25,8 @@ describe("handleGetBookCover", () => {
   });
 
   it("should generate correct URL with ISBN", async () => {
-    const result = await handleGetBookCover(
+    const result = await invokeTool(
+      getBookCoverTool,
       { key: "ISBN", value: "0451526538" },
       clients,
     );
@@ -37,7 +40,8 @@ describe("handleGetBookCover", () => {
   });
 
   it("should generate correct URL with OLID", async () => {
-    const result = await handleGetBookCover(
+    const result = await invokeTool(
+      getBookCoverTool,
       { key: "OLID", value: "OL7353617M" },
       clients,
     );
@@ -48,7 +52,8 @@ describe("handleGetBookCover", () => {
 
   it("should handle different size parameters", async () => {
     for (const size of ["S", "M", "L"] as const) {
-      const result = await handleGetBookCover(
+      const result = await invokeTool(
+        getBookCoverTool,
         { key: "ISBN", value: "0451526538", size },
         clients,
       );
@@ -59,7 +64,8 @@ describe("handleGetBookCover", () => {
   });
 
   it("should default to large size when size is omitted", async () => {
-    const result = await handleGetBookCover(
+    const result = await invokeTool(
+      getBookCoverTool,
       { key: "ISBN", value: "0451526538" },
       clients,
     );
@@ -71,7 +77,8 @@ describe("handleGetBookCover", () => {
   it("should report when no cover is available", async () => {
     head.mockRejectedValue(axiosErrorWithStatus(404, "Not Found"));
 
-    const result = await handleGetBookCover(
+    const result = await invokeTool(
+      getBookCoverTool,
       { key: "OLID", value: "OL00000000M" },
       clients,
     );
@@ -91,7 +98,8 @@ describe("handleGetBookCover", () => {
   it("should return an error result for a failing status other than 404", async () => {
     head.mockRejectedValue(axiosErrorWithStatus(500, "Internal Server Error"));
 
-    const result = await handleGetBookCover(
+    const result = await invokeTool(
+      getBookCoverTool,
       { key: "ISBN", value: "0451526538" },
       clients,
     );
@@ -110,7 +118,8 @@ describe("handleGetBookCover", () => {
   it("should return an error result when the request fails", async () => {
     head.mockRejectedValue(new Error("timeout of 15000ms exceeded"));
 
-    const result = await handleGetBookCover(
+    const result = await invokeTool(
+      getBookCoverTool,
       { key: "ISBN", value: "0451526538" },
       clients,
     );
@@ -126,61 +135,22 @@ describe("handleGetBookCover", () => {
     });
   });
 
-  it("should throw error for invalid key", async () => {
-    await expect(
-      handleGetBookCover({ key: "INVALID_KEY", value: "0451526538" }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
+  describe("GetBookCoverArgsSchema", () => {
+    it("names an empty value", () => {
+      expect(
+        schemaIssues(GetBookCoverArgsSchema, { key: "ISBN", value: "" }),
+      ).toContain("value: Value cannot be empty");
+    });
 
-    try {
-      await handleGetBookCover(
-        { key: "INVALID_KEY", value: "0451526538" },
-        clients,
-      );
-    } catch (error) {
-      expect(error).toBeInstanceOf(InvalidArgumentsError);
-      expect((error as Error).message).toContain(
-        "Invalid arguments for get_book_cover",
-      );
-    }
-  });
-
-  it("should throw error for empty value", async () => {
-    try {
-      await handleGetBookCover({ key: "ISBN", value: "" }, clients);
-      expect.unreachable("expected handleGetBookCover to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(InvalidArgumentsError);
-      expect((error as Error).message).toContain("Value cannot be empty");
-    }
-  });
-
-  it("should throw error for invalid size", async () => {
-    await expect(
-      handleGetBookCover(
-        { key: "ISBN", value: "0451526538", size: "XL" },
-        clients,
-      ),
-    ).rejects.toThrow(InvalidArgumentsError);
-  });
-
-  it("should reject an explicit null size", async () => {
-    await expect(
-      handleGetBookCover(
-        { key: "ISBN", value: "0451526538", size: null },
-        clients,
-      ),
-    ).rejects.toThrow(InvalidArgumentsError);
-  });
-
-  it("should throw error for missing required parameters", async () => {
-    await expect(handleGetBookCover({}, clients)).rejects.toThrow(
-      InvalidArgumentsError,
-    );
-    await expect(handleGetBookCover({ key: "ISBN" }, clients)).rejects.toThrow(
-      InvalidArgumentsError,
-    );
-    await expect(
-      handleGetBookCover({ value: "0451526538" }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
+    it.each([
+      { key: "INVALID_KEY", value: "0451526538" },
+      { key: "ISBN", value: "0451526538", size: "XL" },
+      { key: "ISBN", value: "0451526538", size: null },
+      {},
+      { key: "ISBN" },
+      { value: "0451526538" },
+    ])("rejects %j", (args) => {
+      expect(GetBookCoverArgsSchema.safeParse(args).success).toBe(false);
+    });
   });
 });

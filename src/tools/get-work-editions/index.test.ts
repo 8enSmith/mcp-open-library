@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { axiosErrorWithStatus } from "../../test-support/axios-error.js";
 import { fakeClients, jsonBody } from "../../test-support/fake-clients.js";
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
 
-import { handleGetWorkEditions } from "./index.js";
+import { GetWorkEditionsArgsSchema, getWorkEditionsTool } from "./index.js";
 
 const EDITIONS = "/works/OL45804W/editions.json";
 
@@ -55,7 +55,8 @@ describe("handleGetWorkEditions", () => {
   it("returns a trimmed page of editions", async () => {
     const { clients } = fakeClients({ [EDITIONS]: PAGE });
 
-    const result = await handleGetWorkEditions(
+    const result = await invokeTool(
+      getWorkEditionsTool,
       { work_key: "/works/OL45804W" },
       clients,
     );
@@ -98,7 +99,8 @@ describe("handleGetWorkEditions", () => {
   ])("pages upstream with %j", async (paging, params) => {
     const { clients, get } = fakeClients({ [EDITIONS]: PAGE });
 
-    const result = await handleGetWorkEditions(
+    const result = await invokeTool(
+      getWorkEditionsTool,
       { work_key: "OL45804W", ...paging },
       clients,
     );
@@ -115,7 +117,8 @@ describe("handleGetWorkEditions", () => {
     async (_, data, numFound) => {
       const { clients } = fakeClients({ [EDITIONS]: data });
 
-      const result = await handleGetWorkEditions(
+      const result = await invokeTool(
+        getWorkEditionsTool,
         { work_key: "OL45804W", offset: 500 },
         clients,
       );
@@ -136,7 +139,7 @@ describe("handleGetWorkEditions", () => {
     });
 
     const body = jsonBody(
-      await handleGetWorkEditions({ work_key: "OL45883W" }, clients),
+      await invokeTool(getWorkEditionsTool, { work_key: "OL45883W" }, clients),
     );
 
     expect(body).toMatchObject({ work_key: "OL45804W", num_found: 161 });
@@ -157,7 +160,8 @@ describe("handleGetWorkEditions", () => {
       },
     ],
   ])("reports a missing work when %s", async (_, routes) => {
-    const result = await handleGetWorkEditions(
+    const result = await invokeTool(
+      getWorkEditionsTool,
       { work_key: "OL999W" },
       fakeClients(routes).clients,
     );
@@ -173,7 +177,8 @@ describe("handleGetWorkEditions", () => {
       [EDITIONS]: axiosErrorWithStatus(503, "Service Unavailable"),
     });
 
-    const result = await handleGetWorkEditions(
+    const result = await invokeTool(
+      getWorkEditionsTool,
       { work_key: "OL45804W" },
       clients,
     );
@@ -186,13 +191,11 @@ describe("handleGetWorkEditions", () => {
 
   it.each([{ limit: 0 }, { limit: 101 }, { limit: 2.5 }, { offset: -1 }])(
     "rejects paging %j",
-    async (paging) => {
-      await expect(
-        handleGetWorkEditions(
-          { work_key: "OL45804W", ...paging },
-          fakeClients({}).clients,
-        ),
-      ).rejects.toThrow(InvalidArgumentsError);
+    (paging) => {
+      expect(
+        GetWorkEditionsArgsSchema.safeParse({ work_key: "OL45804W", ...paging })
+          .success,
+      ).toBe(false);
     },
   );
 });

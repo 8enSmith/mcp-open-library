@@ -2,12 +2,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 import { axiosErrorWithStatus } from "../../test-support/axios-error.js";
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
+import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
 
 import { OpenLibraryBookResponse } from "./types.js";
 
-import { handleGetBookById } from "./index.js";
+import { GetBookByIdArgsSchema, getBookByIdTool } from "./index.js";
 
 describe("handleGetBookById", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -67,7 +68,8 @@ describe("handleGetBookById", () => {
 
     get.mockResolvedValue({ data: mockApiResponse });
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "olid", idValue: "OL7353617M" },
       clients,
     );
@@ -128,7 +130,8 @@ describe("handleGetBookById", () => {
     };
     get.mockResolvedValue({ data: mockApiResponse });
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "isbn", idValue: "9780547928227" },
       clients,
     );
@@ -144,15 +147,10 @@ describe("handleGetBookById", () => {
     expect(parsedResult).toHaveProperty("olid", ["OL25189068M"]);
   });
 
-  it.each(["invalid", "ISBN"])("should reject idType %j", async (idType) => {
-    await expect(
-      handleGetBookById({ idType, idValue: "123" }, clients),
-    ).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_book_by_id: idType: idType must be one of: isbn, lccn, oclc, olid",
-      ),
-    );
-    expect(get).not.toHaveBeenCalled();
+  it.each(["invalid", "ISBN"])("should reject idType %j", (idType) => {
+    expect(
+      schemaIssues(GetBookByIdArgsSchema, { idType, idValue: "123" }),
+    ).toEqual(["idType: idType must be one of: isbn, lccn, oclc, olid"]);
   });
 
   // An empty `records` object on a 200 is how this endpoint usually reports a
@@ -161,7 +159,8 @@ describe("handleGetBookById", () => {
   it('should return "No book found" message when API returns empty records', async () => {
     get.mockResolvedValue({ data: { records: {}, items: [] } });
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "olid", idValue: "OL_NONEXISTENT" },
       clients,
     );
@@ -177,7 +176,8 @@ describe("handleGetBookById", () => {
   it("should flag an unusable record as an error", async () => {
     get.mockResolvedValue({ data: { records: { "/books/OL1M": undefined } } });
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "olid", idValue: "OL1M" },
       clients,
     );
@@ -193,7 +193,8 @@ describe("handleGetBookById", () => {
   it('should return "No book found" message on 404 API error', async () => {
     get.mockRejectedValue(axiosErrorWithStatus(404, "Not Found"));
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "isbn", idValue: "0000000000" },
       clients,
     );
@@ -207,7 +208,8 @@ describe("handleGetBookById", () => {
   it("should report the status for non-404 API errors", async () => {
     get.mockRejectedValue(axiosErrorWithStatus(500, "Internal Server Error"));
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "olid", idValue: "OL1M" },
       clients,
     );
@@ -226,7 +228,8 @@ describe("handleGetBookById", () => {
   it("should return a generic error message for non-Axios errors", async () => {
     get.mockRejectedValue(new Error("Network Failure"));
 
-    const result = await handleGetBookById(
+    const result = await invokeTool(
+      getBookByIdTool,
       { idType: "olid", idValue: "OL1M" },
       clients,
     );

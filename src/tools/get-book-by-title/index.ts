@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { parseArgs, toErrorResult } from "../../utils/errors.js";
+import { toErrorResult } from "../../utils/errors.js";
 import { jsonResult, textResult } from "../../utils/results.js";
 import {
   OpenLibrarySearchResponse,
@@ -9,7 +9,7 @@ import {
   searchOffsetSchema,
   toSearchResults,
 } from "../../utils/search.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 export const GetBookByTitleArgsSchema = z.object({
   title: z
@@ -20,13 +20,9 @@ export const GetBookByTitleArgsSchema = z.object({
   offset: searchOffsetSchema,
 });
 
-const handleGetBookByTitle: ToolHandler = async (args, clients) => {
-  const { title, limit, offset } = parseArgs(
-    GetBookByTitleArgsSchema,
-    args,
-    "get_book_by_title",
-  );
-
+const handleGetBookByTitle: ToolHandler<
+  typeof GetBookByTitleArgsSchema
+> = async ({ title, limit, offset }, clients) => {
   try {
     const response = await clients.api.get<OpenLibrarySearchResponse>(
       "/search.json",
@@ -45,7 +41,7 @@ const handleGetBookByTitle: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getBookByTitleTool: ToolDefinition = {
+export const getBookByTitleTool = defineTool({
   name: "get_book_by_title",
   title: "Find books by title",
   description:
@@ -53,6 +49,4 @@ export const getBookByTitleTool: ToolDefinition = {
   schema: GetBookByTitleArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetBookByTitle,
-};
-
-export { handleGetBookByTitle };
+});

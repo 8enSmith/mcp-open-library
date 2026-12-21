@@ -516,9 +516,10 @@ npm run inspector http://localhost:8080
   handler, its Zod argument schema and its `ToolDefinition`), `index.test.ts`, and — for
   tools with a non-trivial API response — a `types.ts` describing that response shape
 - `src/tools/registry.ts` - The `TOOLS` array, the single list of what the server exposes
-- `src/tools/types.ts` - The `ToolDefinition` and `ToolHandler` contracts
+- `src/tools/types.ts` - The `ToolDefinition` and `ToolHandler` contracts, and `defineTool`,
+  which checks each handler against its schema
 - `src/utils/` - Shared plumbing: `http.ts` (the API and covers Axios clients), `errors.ts`
-  (argument parsing and error results), `results.ts`, `search.ts` (the shared search projection and paging schemas), `covers.ts`, `works.ts` (work
+  (error results), `results.ts`, `search.ts` (the shared search projection and paging schemas), `covers.ts`, `works.ts` (work
   key handling and the redirect-aware work lookup)
 - `scripts/` - Release automation (`sync-server-json.mjs`, `promote-changelog.mjs`,
   `assert-release-consistency.mjs`) and its tests

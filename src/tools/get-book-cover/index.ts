@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { resolveCoverUrl } from "../../utils/covers.js";
-import { parseArgs } from "../../utils/errors.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 export const GetBookCoverArgsSchema = z.object({
   key: z
@@ -22,13 +21,10 @@ export const GetBookCoverArgsSchema = z.object({
     .describe("The desired size of the cover (S, M, or L). Defaults to L."),
 });
 
-const handleGetBookCover: ToolHandler = async (args, clients) => {
-  const { key, value, size } = parseArgs(
-    GetBookCoverArgsSchema,
-    args,
-    "get_book_cover",
-  );
-
+const handleGetBookCover: ToolHandler<typeof GetBookCoverArgsSchema> = async (
+  { key, value, size },
+  clients,
+) => {
   return resolveCoverUrl(
     clients.covers,
     `/b/${key.toLowerCase()}/${value}-${size}.jpg`,
@@ -37,7 +33,7 @@ const handleGetBookCover: ToolHandler = async (args, clients) => {
   );
 };
 
-export const getBookCoverTool: ToolDefinition = {
+export const getBookCoverTool = defineTool({
   name: "get_book_cover",
   title: "Get book cover URL",
   description:
@@ -45,6 +41,4 @@ export const getBookCoverTool: ToolDefinition = {
   schema: GetBookCoverArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetBookCover,
-};
-
-export { handleGetBookCover };
+});

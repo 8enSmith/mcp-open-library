@@ -1,7 +1,7 @@
 import { AxiosInstance } from "axios";
 import { z } from "zod";
 
-import { parseArgs, toErrorResult } from "../../utils/errors.js";
+import { toErrorResult } from "../../utils/errors.js";
 import { errorTextResult, jsonResult } from "../../utils/results.js";
 import {
   fetchWork,
@@ -11,7 +11,7 @@ import {
   withoutEmpty,
   workKeySchema,
 } from "../../utils/works.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import { AuthorNamesSearchResponse, WorkAuthor, WorkDetails } from "./types.js";
 
@@ -97,9 +97,10 @@ function toWorkDetails(
   });
 }
 
-const handleGetWork: ToolHandler = async (args, clients) => {
-  const { work_key: workKey } = parseArgs(GetWorkArgsSchema, args, "get_work");
-
+const handleGetWork: ToolHandler<typeof GetWorkArgsSchema> = async (
+  { work_key: workKey },
+  clients,
+) => {
   try {
     const lookup = await fetchWork(clients.api, toBareKey(workKey));
 
@@ -115,7 +116,7 @@ const handleGetWork: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getWorkTool: ToolDefinition = {
+export const getWorkTool = defineTool({
   name: "get_work",
   title: "Get work details",
   description:
@@ -123,6 +124,4 @@ export const getWorkTool: ToolDefinition = {
   schema: GetWorkArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetWork,
-};
-
-export { handleGetWork };
+});
