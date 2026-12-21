@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { isNotFound, parseArgs, toErrorResult } from "../../utils/errors.js";
+import { isNotFound, toErrorResult } from "../../utils/errors.js";
 import { errorTextResult, jsonResult } from "../../utils/results.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import {
   BookDetails,
@@ -15,35 +15,17 @@ export const GetBookByIdArgsSchema = z.object({
     .enum(["isbn", "lccn", "oclc", "olid"], {
       message: "idType must be one of: isbn, lccn, oclc, olid",
     })
-    .describe(
-      "The type of identifier used (isbn, lccn, oclc, olid). Case-insensitive.",
-    ),
+    .describe("The type of identifier used (isbn, lccn, oclc, olid)."),
   idValue: z
     .string()
     .min(1, { message: "idValue cannot be empty" })
     .describe("The value of the identifier."),
 });
 
-// Normalised before validation rather than inside the schema: a zod transform
-// would erase the enum from the generated JSON Schema, hiding the accepted
-// values from clients.
-function normaliseIdType(args: unknown): unknown {
-  if (args && typeof args === "object" && "idType" in args) {
-    const { idType } = args as { idType: unknown };
-    if (typeof idType === "string") {
-      return { ...args, idType: idType.toLowerCase() };
-    }
-  }
-  return args;
-}
-
-const handleGetBookById: ToolHandler = async (args, clients) => {
-  const { idType, idValue } = parseArgs(
-    GetBookByIdArgsSchema,
-    normaliseIdType(args),
-    "get_book_by_id",
-  );
-
+const handleGetBookById: ToolHandler<typeof GetBookByIdArgsSchema> = async (
+  { idType, idValue },
+  clients,
+) => {
   const apiUrl = `/api/volumes/brief/${idType}/${idValue}.json`;
 
   try {
@@ -114,7 +96,7 @@ const handleGetBookById: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getBookByIdTool: ToolDefinition = {
+export const getBookByIdTool = defineTool({
   name: "get_book_by_id",
   title: "Get book by identifier",
   description:
@@ -122,6 +104,4 @@ export const getBookByIdTool: ToolDefinition = {
   schema: GetBookByIdArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetBookById,
-};
-
-export { handleGetBookById };
+});

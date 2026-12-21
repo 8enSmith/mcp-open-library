@@ -1,18 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { jsonBody } from "../../test-support/fake-clients.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
+import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
-import { SEARCH_FIELDS, SearchResults } from "../../utils/search.js";
+import { SEARCH_FIELDS } from "../../utils/search.js";
 
-import { handleSearchBooks, SearchBooksArgsSchema } from "./index.js";
-
-function parsePayload(
-  result: Awaited<ReturnType<typeof handleSearchBooks>>,
-): SearchResults {
-  return JSON.parse(
-    (result.content[0] as { type: "text"; text: string }).text,
-  ) as SearchResults;
-}
+import { searchBooksTool, SearchBooksArgsSchema } from "./index.js";
 
 describe("handleSearchBooks", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -41,13 +35,13 @@ describe("handleSearchBooks", () => {
       },
     });
 
-    const result = await handleSearchBooks({ q: "dune" }, clients);
+    const result = await invokeTool(searchBooksTool, { q: "dune" }, clients);
 
     expect(get).toHaveBeenCalledWith("/search.json", {
       params: { fields: SEARCH_FIELDS, limit: 10, offset: 0, q: "dune" },
     });
 
-    expect(parsePayload(result)).toEqual({
+    expect(jsonBody(result)).toEqual({
       num_found: 20970,
       offset: 0,
       limit: 10,
@@ -68,7 +62,8 @@ describe("handleSearchBooks", () => {
       data: { numFound: 1, docs: [{ title: "x", key: "/works/x" }] },
     });
 
-    await handleSearchBooks(
+    await invokeTool(
+      searchBooksTool,
       {
         title: "earthsea",
         author: "le guin",
@@ -108,7 +103,7 @@ describe("handleSearchBooks", () => {
       data: { numFound: 1, docs: [{ title: "x", key: "/works/x" }] },
     });
 
-    await handleSearchBooks({ author: "le guin" }, clients);
+    await invokeTool(searchBooksTool, { author: "le guin" }, clients);
 
     expect(get).toHaveBeenCalledWith("/search.json", {
       params: {
@@ -142,54 +137,26 @@ describe("handleSearchBooks", () => {
       },
     });
 
-    const result = await handleSearchBooks({ title: "dune" }, clients);
+    const result = await invokeTool(
+      searchBooksTool,
+      { title: "dune" },
+      clients,
+    );
 
     // edition_key is deliberately prefix-free so it can be handed straight to
     // get_book_by_id as an olid.
-    expect(parsePayload(result).results[0].best_edition).toEqual({
+    expect(jsonBody(result).results[0].best_edition).toEqual({
       edition_key: "OL7500941M",
       isbn_13: "9780425038918",
       isbn_10: "0425038912",
     });
   });
 
-  it("should reject a request with no search criteria", async () => {
-    await expect(handleSearchBooks({ limit: 5 }, clients)).rejects.toThrow(
-      InvalidArgumentsError,
-    );
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it("should name the accepted criteria when none are supplied", async () => {
-    await expect(handleSearchBooks({}, clients)).rejects.toThrow(
-      /Provide at least one search criterion: q, title, author, subject, place, person, publisher, isbn/,
-    );
-  });
-
-  it("should reject an unsupported sort value", async () => {
-    await expect(
-      handleSearchBooks({ q: "dune", sort: "notasort" }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it("should reject a limit above the maximum", async () => {
-    await expect(
-      handleSearchBooks({ q: "dune", limit: 51 }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it("should reject an offset above the maximum", async () => {
-    await expect(
-      handleSearchBooks({ q: "dune", offset: 1001 }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
-  });
-
   it("should report the criteria used when nothing matches", async () => {
     get.mockResolvedValue({ data: { docs: [] } });
 
-    const result = await handleSearchBooks(
+    const result = await invokeTool(
+      searchBooksTool,
       { title: "nope", author: "nobody" },
       clients,
     );
@@ -213,7 +180,7 @@ describe("handleSearchBooks", () => {
 
     get.mockRejectedValue(axiosError);
 
-    const result = await handleSearchBooks({ q: "dune" }, clients);
+    const result = await invokeTool(searchBooksTool, { q: "dune" }, clients);
 
     expect(result).toEqual({
       content: [
@@ -233,9 +200,20 @@ describe("handleSearchBooks", () => {
       );
     });
 
-    it("should reject an empty criterion string", () => {
-      expect(SearchBooksArgsSchema.safeParse({ q: "" }).success).toBe(false);
+    it("names the accepted criteria when given none", () => {
+      expect(schemaIssues(SearchBooksArgsSchema, {})).toEqual([
+        expect.stringContaining(
+          "Provide at least one search criterion: q, title, author, subject, place, person, publisher, isbn",
+        ),
+      ]);
     });
+
+    it.each([{ q: "dune", sort: "notasort" }, { q: "" }])(
+      "rejects %j",
+      (args) => {
+        expect(SearchBooksArgsSchema.safeParse(args).success).toBe(false);
+      },
+    );
 
     it("should reject a language code that is not three letters", () => {
       expect(

@@ -229,11 +229,12 @@ describe("toSearchResults", () => {
 });
 
 describe("paging schemas", () => {
-  it("defaults the limit to 10 and caps it at 50", () => {
+  it("defaults the limit to 10 and accepts whole numbers from 1 to 50", () => {
     expect(searchLimitSchema.parse(undefined)).toBe(10);
     expect(searchLimitSchema.safeParse(50).success).toBe(true);
     expect(searchLimitSchema.safeParse(51).success).toBe(false);
     expect(searchLimitSchema.safeParse(0).success).toBe(false);
+    expect(searchLimitSchema.safeParse(2.5).success).toBe(false);
   });
 
   it("defaults the offset to 0 and caps it at 1000", () => {

@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-import { isNotFound, parseArgs, toErrorResult } from "../../utils/errors.js";
+import { isNotFound, toErrorResult } from "../../utils/errors.js";
 import {
   errorTextResult,
   jsonResult,
   textResult,
 } from "../../utils/results.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import { DetailedAuthorInfo } from "./types.js";
 
@@ -20,13 +20,10 @@ export const GetAuthorInfoArgsSchema = z.object({
     .describe("The Open Library key for the author (e.g., OL23919A)."),
 });
 
-const handleGetAuthorInfo: ToolHandler = async (args, clients) => {
-  const { author_key: authorKey } = parseArgs(
-    GetAuthorInfoArgsSchema,
-    args,
-    "get_author_info",
-  );
-
+const handleGetAuthorInfo: ToolHandler<typeof GetAuthorInfoArgsSchema> = async (
+  { author_key: authorKey },
+  clients,
+) => {
   try {
     const response = await clients.api.get<DetailedAuthorInfo>(
       `/authors/${authorKey}.json`,
@@ -50,7 +47,7 @@ const handleGetAuthorInfo: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getAuthorInfoTool: ToolDefinition = {
+export const getAuthorInfoTool = defineTool({
   name: "get_author_info",
   title: "Get author details",
   description:
@@ -58,6 +55,4 @@ export const getAuthorInfoTool: ToolDefinition = {
   schema: GetAuthorInfoArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetAuthorInfo,
-};
-
-export { handleGetAuthorInfo };
+});

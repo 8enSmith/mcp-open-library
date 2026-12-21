@@ -1,29 +1,20 @@
 import { AxiosError, AxiosHeaders } from "axios";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { jsonBody } from "../../test-support/fake-clients.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
+import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
 
-import {
-  AuthorSearchResults,
-  OpenLibraryAuthorSearchResponse,
-} from "./types.js";
+import { OpenLibraryAuthorSearchResponse } from "./types.js";
 
-import { handleGetAuthorsByName, GetAuthorsByNameArgsSchema } from "./index.js";
+import { getAuthorsByNameTool, GetAuthorsByNameArgsSchema } from "./index.js";
 
 const createMockConfig = () => ({
   headers: new AxiosHeaders(),
   url: "",
   method: "get",
 });
-
-function parsePayload(
-  result: Awaited<ReturnType<typeof handleGetAuthorsByName>>,
-): AuthorSearchResults {
-  return JSON.parse(
-    (result.content[0] as { type: "text"; text: string }).text,
-  ) as AuthorSearchResults;
-}
 
 describe("handleGetAuthorsByName", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -59,13 +50,17 @@ describe("handleGetAuthorsByName", () => {
 
     get.mockResolvedValue({ data: mockApiResponse });
 
-    const result = await handleGetAuthorsByName({ name: "Tolkien" }, clients);
+    const result = await invokeTool(
+      getAuthorsByNameTool,
+      { name: "Tolkien" },
+      clients,
+    );
 
     expect(get).toHaveBeenCalledWith("/search/authors.json", {
       params: { q: "Tolkien", limit: 10, offset: 0 },
     });
     expect(result.isError).toBeUndefined();
-    expect(parsePayload(result)).toEqual({
+    expect(jsonBody(result)).toEqual({
       num_found: 1,
       offset: 0,
       limit: 10,
@@ -94,7 +89,8 @@ describe("handleGetAuthorsByName", () => {
       },
     });
 
-    const result = await handleGetAuthorsByName(
+    const result = await invokeTool(
+      getAuthorsByNameTool,
       { name: "smith", limit: 3, offset: 10 },
       clients,
     );
@@ -103,17 +99,10 @@ describe("handleGetAuthorsByName", () => {
       params: { q: "smith", limit: 3, offset: 10 },
     });
 
-    const payload = parsePayload(result);
+    const payload = jsonBody(result);
     expect(payload.limit).toBe(3);
     expect(payload.offset).toBe(10);
     expect(payload.num_found).toBe(44979);
-  });
-
-  it("should reject a limit above the maximum", async () => {
-    await expect(
-      handleGetAuthorsByName({ name: "smith", limit: 51 }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
-    expect(get).not.toHaveBeenCalled();
   });
 
   it("should fall back to the returned document count when numFound is absent", async () => {
@@ -123,9 +112,13 @@ describe("handleGetAuthorsByName", () => {
       },
     });
 
-    const result = await handleGetAuthorsByName({ name: "X" }, clients);
+    const result = await invokeTool(
+      getAuthorsByNameTool,
+      { name: "X" },
+      clients,
+    );
 
-    expect(parsePayload(result).num_found).toBe(1);
+    expect(jsonBody(result).num_found).toBe(1);
   });
 
   it("should return a message when no authors are found", async () => {
@@ -133,7 +126,8 @@ describe("handleGetAuthorsByName", () => {
       data: { numFound: 0, start: 0, numFoundExact: true, docs: [] },
     });
 
-    const result = await handleGetAuthorsByName(
+    const result = await invokeTool(
+      getAuthorsByNameTool,
       { name: "NonExistentAuthor" },
       clients,
     );
@@ -165,7 +159,11 @@ describe("handleGetAuthorsByName", () => {
       ),
     );
 
-    const result = await handleGetAuthorsByName({ name: "ErrorCase" }, clients);
+    const result = await invokeTool(
+      getAuthorsByNameTool,
+      { name: "ErrorCase" },
+      clients,
+    );
 
     expect(result.isError).toBe(true);
     expect(result.content).toEqual([
@@ -187,7 +185,8 @@ describe("handleGetAuthorsByName", () => {
       ),
     );
 
-    const result = await handleGetAuthorsByName(
+    const result = await invokeTool(
+      getAuthorsByNameTool,
       { name: "NetworkErrorCase" },
       clients,
     );
@@ -201,7 +200,8 @@ describe("handleGetAuthorsByName", () => {
   it("should handle generic errors", async () => {
     get.mockRejectedValue(new Error("Something went wrong"));
 
-    const result = await handleGetAuthorsByName(
+    const result = await invokeTool(
+      getAuthorsByNameTool,
       { name: "GenericError" },
       clients,
     );
@@ -210,26 +210,6 @@ describe("handleGetAuthorsByName", () => {
     expect(result.content).toEqual([
       { type: "text", text: "Open Library API error: Something went wrong" },
     ]);
-  });
-
-  it("should reject for invalid arguments (empty name)", async () => {
-    await expect(handleGetAuthorsByName({ name: "" }, clients)).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_authors_by_name: name: Author name cannot be empty",
-      ),
-    );
-
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it("should reject for invalid arguments (missing name)", async () => {
-    await expect(handleGetAuthorsByName({}, clients)).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_authors_by_name: name: Invalid input: expected string, received undefined",
-      ),
-    );
-
-    expect(get).not.toHaveBeenCalled();
   });
 
   describe("GetAuthorsByNameArgsSchema", () => {
@@ -241,17 +221,11 @@ describe("handleGetAuthorsByName", () => {
       });
     });
 
-    it("should reject a non-integer limit", () => {
-      expect(
-        GetAuthorsByNameArgsSchema.safeParse({ name: "x", limit: 2.5 }).success,
-      ).toBe(false);
-    });
-
-    it("should reject an offset above the maximum", () => {
-      expect(
-        GetAuthorsByNameArgsSchema.safeParse({ name: "x", offset: 1001 })
-          .success,
-      ).toBe(false);
+    it.each([
+      [{ name: "" }, ["name: Author name cannot be empty"]],
+      [{}, ["name: Invalid input: expected string, received undefined"]],
+    ])("rejects %j", (args, issues) => {
+      expect(schemaIssues(GetAuthorsByNameArgsSchema, args)).toEqual(issues);
     });
   });
 });

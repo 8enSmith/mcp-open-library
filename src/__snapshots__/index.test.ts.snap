@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] = `
+exports[`createServer > ListTools > matches the published tool schemas 1`] = `
 [
   {
     "annotations": {
@@ -9,6 +9,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Search Open Library across titles, authors, subjects, places, people, publishers and ISBNs. Provide at least one search criterion: q, title, author, subject, place, person, publisher, isbn; combining several narrows the search. Returns at most \`limit\` results (default 10) together with \`num_found\`, the total number of matches; page through them with \`offset\`. Each result carries \`best_edition\` — one edition of the work, with its \`isbn_13\`/\`isbn_10\` where Open Library has them, and its \`edition_key\`, which can be passed to \`get_book_by_id\` as \`{ idType: "olid" }\` for that edition's full record. Each result's \`open_library_work_key\` can be passed to \`get_work\` for the work's description, subjects and authors, or to \`get_work_editions\` to list its editions.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "author": {
           "description": "Search by author name.",
@@ -98,6 +99,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Search for a book by its title on Open Library. Returns at most \`limit\` results (default 10) together with \`num_found\`, the total number of matches; page through them with \`offset\`. Each result carries \`best_edition\` — one edition of the work, with its \`isbn_13\`/\`isbn_10\` where Open Library has them, and its \`edition_key\`, which can be passed to \`get_book_by_id\` as \`{ idType: "olid" }\` for that edition's full record. Each result's \`open_library_work_key\` can be passed to \`get_work\` for the work's description, subjects and authors, or to \`get_work_editions\` to list its editions.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "limit": {
           "default": 10,
@@ -134,9 +136,10 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Get detailed information about a book using its identifier (ISBN, LCCN, OCLC, OLID).",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "idType": {
-          "description": "The type of identifier used (isbn, lccn, oclc, olid). Case-insensitive.",
+          "description": "The type of identifier used (isbn, lccn, oclc, olid).",
           "enum": [
             "isbn",
             "lccn",
@@ -167,6 +170,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Get the full record for an Open Library work — the book as a whole, across all its editions: description, subjects, authors, first publication date, cover and external links. Takes the \`open_library_work_key\` returned by \`search_books\`, \`get_book_by_title\` or \`get_book_by_id\`. Use \`get_work_editions\` to list the work's editions.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "work_key": {
           "description": "The Open Library work key, e.g. OL45804W. The /works/OL45804W form returned by search_books, get_book_by_title and get_book_by_id is also accepted.",
@@ -189,6 +193,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "List the editions of an Open Library work — its specific printings, each with publisher, date, language, ISBNs, page count and format. Takes the \`open_library_work_key\` returned by \`search_books\`, \`get_book_by_title\` or \`get_book_by_id\`. Returns at most \`limit\` editions (default 20, maximum 100) with \`num_found\`, the total; page through them with \`offset\`. Editions are in Open Library's order, not by date, and cannot be filtered. Pass an edition's \`edition_key\` to \`get_book_by_id\` as \`{ idType: "olid" }\` for its full record.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "limit": {
           "default": 20,
@@ -225,6 +230,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Search for author information on Open Library. Returns at most \`limit\` authors (default 10) together with \`num_found\`, the total number of matches; page through them with \`offset\`. Each result's \`key\` can be passed to \`get_author_info\` for that author's full record.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "limit": {
           "default": 10,
@@ -261,6 +267,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Get detailed information for a specific author using their Open Library Author Key (e.g. OL23919A).",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "author_key": {
           "description": "The Open Library key for the author (e.g., OL23919A).",
@@ -284,6 +291,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Get the URL for an author's photo using their Open Library Author ID (OLID e.g. OL23919A). Reports when no photo exists rather than returning a URL to a blank placeholder.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "olid": {
           "description": "The Open Library Author ID (OLID) for the author (e.g. OL23919A).",
@@ -307,6 +315,7 @@ exports[`OpenLibraryServer > ListTools > matches the published tool schemas 1`] 
     },
     "description": "Get the URL for a book's cover image using a key (ISBN, OCLC, LCCN, OLID, ID) and value. Reports when no cover exists rather than returning a URL to a blank placeholder.",
     "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "key": {
           "description": "The type of identifier used (ISBN, OCLC, LCCN, OLID, ID). ID is Open Library's internal cover ID.",

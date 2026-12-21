@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { axiosErrorWithStatus } from "../../test-support/axios-error.js";
 import { fakeClients, jsonBody } from "../../test-support/fake-clients.js";
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
 
-import { handleGetWork } from "./index.js";
+import { GetWorkArgsSchema, getWorkTool } from "./index.js";
 
 const PRIDE = {
   key: "/works/OL66554W",
@@ -51,7 +51,11 @@ describe("handleGetWork", () => {
       "/search.json": AUSTEN_SEARCH,
     });
 
-    const result = await handleGetWork({ work_key: "OL66554W" }, clients);
+    const result = await invokeTool(
+      getWorkTool,
+      { work_key: "OL66554W" },
+      clients,
+    );
 
     expect(result.isError).toBeUndefined();
     expect(jsonBody(result)).toEqual({
@@ -86,7 +90,7 @@ describe("handleGetWork", () => {
         "/search.json": AUSTEN_SEARCH,
       });
 
-      const result = await handleGetWork({ work_key }, clients);
+      const result = await invokeTool(getWorkTool, { work_key }, clients);
 
       expect(jsonBody(result).work_key).toBe("OL66554W");
     },
@@ -103,7 +107,11 @@ describe("handleGetWork", () => {
       "/search.json": AUSTEN_SEARCH,
     });
 
-    const result = await handleGetWork({ work_key: "OL45883W" }, clients);
+    const result = await invokeTool(
+      getWorkTool,
+      { work_key: "OL45883W" },
+      clients,
+    );
 
     expect(jsonBody(result).work_key).toBe("OL66554W");
     expect(get).toHaveBeenCalledWith("/search.json", {
@@ -127,7 +135,11 @@ describe("handleGetWork", () => {
       "/search.json": search,
     });
 
-    const result = await handleGetWork({ work_key: "OL66554W" }, clients);
+    const result = await invokeTool(
+      getWorkTool,
+      { work_key: "OL66554W" },
+      clients,
+    );
 
     expect(result.isError).toBeUndefined();
     expect(jsonBody(result).authors).toEqual([{ key: "OL21594A" }]);
@@ -140,8 +152,9 @@ describe("handleGetWork", () => {
         docs: [{ author_key: ["OL1A", "OL2A"], author_name: authorName }],
       },
     });
-    return jsonBody(await handleGetWork({ work_key: "OL66554W" }, clients))
-      .authors;
+    return jsonBody(
+      await invokeTool(getWorkTool, { work_key: "OL66554W" }, clients),
+    ).authors;
   };
 
   it("matches names to authors by key, skipping entries without one", async () => {
@@ -209,13 +222,14 @@ describe("handleGetWork", () => {
       "/search.json": { docs: [] },
     });
 
-    const result = await handleGetWork({ work_key: "OL1W" }, clients);
+    const result = await invokeTool(getWorkTool, { work_key: "OL1W" }, clients);
 
     expect(jsonBody(result)).toEqual({ work_key: "OL1W", title: "Bare" });
   });
 
   it("reports a missing work as a failed lookup", async () => {
-    const result = await handleGetWork(
+    const result = await invokeTool(
+      getWorkTool,
       { work_key: "/works/OL999W" },
       fakeClients({}).clients,
     );
@@ -231,7 +245,7 @@ describe("handleGetWork", () => {
       "/works/OL1W.json": axiosErrorWithStatus(503, "Service Unavailable"),
     });
 
-    const result = await handleGetWork({ work_key: "OL1W" }, clients);
+    const result = await invokeTool(getWorkTool, { work_key: "OL1W" }, clients);
 
     expect(result.isError).toBe(true);
     expect(result.content).toEqual([
@@ -239,9 +253,9 @@ describe("handleGetWork", () => {
     ]);
   });
 
-  it("rejects a key that is not a work key", async () => {
-    await expect(
-      handleGetWork({ work_key: "OL7353617M" }, fakeClients({}).clients),
-    ).rejects.toThrow(InvalidArgumentsError);
+  it("rejects a key that is not a work key", () => {
+    expect(
+      GetWorkArgsSchema.safeParse({ work_key: "OL7353617M" }).success,
+    ).toBe(false);
   });
 });

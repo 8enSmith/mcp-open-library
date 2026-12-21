@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- Support for MCP protocol revision 2026-07-28. Clients using the 2025 handshake still connect as before
+### Changed
+- **Breaking:** Requires Node.js 20 or later
+- **Breaking:** `get_book_by_id` now requires `idType` in lowercase (`isbn`, `lccn`, `oclc`, `olid`), as its schema has always listed; `"ISBN"` is rejected rather than lowercased
+- **Breaking:** An unknown tool name now returns error code -32602 (Invalid params) instead of -32601, and rejected arguments read `Input validation error: Invalid arguments for tool <name>: …`
+- Upgraded to v2 of the MCP TypeScript SDK (`@modelcontextprotocol/server`)
+
 ## [1.3.3] - 2026-12-10
 ### Added
 - A `CODE_OF_CONDUCT.md` adapted from the Contributor Covenant, version 2.1

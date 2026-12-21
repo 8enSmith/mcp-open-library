@@ -1,23 +1,26 @@
-import {
-  CallToolResult,
-  ToolAnnotations,
-} from "@modelcontextprotocol/sdk/types.js";
+import { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { OpenLibraryClients } from "../utils/http.js";
 
-export type ToolHandler = (
-  args: unknown,
+export type ToolHandler<S extends z.ZodObject> = (
+  args: z.output<S>,
   clients: OpenLibraryClients,
 ) => Promise<CallToolResult>;
 
-export interface ToolDefinition {
+export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   name: string;
   title: string;
   description: string;
-  schema: z.ZodType;
+  schema: S;
   annotations?: ToolAnnotations;
-  handler: ToolHandler;
+  handler: ToolHandler<S>;
+}
+
+export function defineTool<S extends z.ZodObject>(
+  tool: ToolDefinition<S>,
+): ToolDefinition<S> {
+  return tool;
 }
 
 /**

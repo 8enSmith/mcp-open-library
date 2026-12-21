@@ -1,18 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { jsonBody } from "../../test-support/fake-clients.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
 import { OpenLibraryClients } from "../../utils/http.js";
-import { SEARCH_FIELDS, SearchResults } from "../../utils/search.js";
+import { SEARCH_FIELDS } from "../../utils/search.js";
 
-import { handleGetBookByTitle, GetBookByTitleArgsSchema } from "./index.js";
-
-function parsePayload(
-  result: Awaited<ReturnType<typeof handleGetBookByTitle>>,
-): SearchResults {
-  return JSON.parse(
-    (result.content[0] as { type: "text"; text: string }).text,
-  ) as SearchResults;
-}
+import { getBookByTitleTool, GetBookByTitleArgsSchema } from "./index.js";
 
 describe("handleGetBookByTitle", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -55,7 +48,11 @@ describe("handleGetBookByTitle", () => {
       },
     });
 
-    const result = await handleGetBookByTitle({ title: "Test Book" }, clients);
+    const result = await invokeTool(
+      getBookByTitleTool,
+      { title: "Test Book" },
+      clients,
+    );
 
     expect(get).toHaveBeenCalledWith("/search.json", {
       params: {
@@ -66,7 +63,7 @@ describe("handleGetBookByTitle", () => {
       },
     });
 
-    expect(parsePayload(result)).toEqual({
+    expect(jsonBody(result)).toEqual({
       num_found: 42,
       offset: 0,
       limit: 10,
@@ -96,7 +93,8 @@ describe("handleGetBookByTitle", () => {
       data: { numFound: 500, docs: [{ title: "A", key: "/works/a" }] },
     });
 
-    const result = await handleGetBookByTitle(
+    const result = await invokeTool(
+      getBookByTitleTool,
       { title: "dune", limit: 3, offset: 20 },
       clients,
     );
@@ -105,17 +103,10 @@ describe("handleGetBookByTitle", () => {
       params: { title: "dune", fields: SEARCH_FIELDS, limit: 3, offset: 20 },
     });
 
-    const payload = parsePayload(result);
+    const payload = jsonBody(result);
     expect(payload.limit).toBe(3);
     expect(payload.offset).toBe(20);
     expect(payload.num_found).toBe(500);
-  });
-
-  it("should reject a limit above the maximum", async () => {
-    await expect(
-      handleGetBookByTitle({ title: "dune", limit: 51 }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
-    expect(get).not.toHaveBeenCalled();
   });
 
   it("should handle book with missing optional fields", async () => {
@@ -123,12 +114,13 @@ describe("handleGetBookByTitle", () => {
       data: { docs: [{ title: "Minimal Book", key: "/works/minimal123" }] },
     });
 
-    const result = await handleGetBookByTitle(
+    const result = await invokeTool(
+      getBookByTitleTool,
       { title: "Minimal Book" },
       clients,
     );
 
-    expect(parsePayload(result).results[0]).toEqual({
+    expect(jsonBody(result).results[0]).toEqual({
       title: "Minimal Book",
       authors: [],
       first_publish_year: null,
@@ -142,15 +134,20 @@ describe("handleGetBookByTitle", () => {
       data: { docs: [{ title: "Only", key: "/works/only" }] },
     });
 
-    const result = await handleGetBookByTitle({ title: "Only" }, clients);
+    const result = await invokeTool(
+      getBookByTitleTool,
+      { title: "Only" },
+      clients,
+    );
 
-    expect(parsePayload(result).num_found).toBe(1);
+    expect(jsonBody(result).num_found).toBe(1);
   });
 
   it("should return appropriate message when no books are found", async () => {
     get.mockResolvedValue({ data: { docs: [] } });
 
-    const result = await handleGetBookByTitle(
+    const result = await invokeTool(
+      getBookByTitleTool,
       { title: "Nonexistent Book" },
       clients,
     );
@@ -165,20 +162,6 @@ describe("handleGetBookByTitle", () => {
     });
   });
 
-  it("should reject for invalid arguments", async () => {
-    await expect(handleGetBookByTitle({ title: "" }, clients)).rejects.toThrow(
-      InvalidArgumentsError,
-    );
-
-    await expect(
-      handleGetBookByTitle({ wrongParam: "something" }, clients),
-    ).rejects.toThrow(InvalidArgumentsError);
-
-    await expect(handleGetBookByTitle(null, clients)).rejects.toThrow(
-      InvalidArgumentsError,
-    );
-  });
-
   it("should report the status code for API errors", async () => {
     const axiosError = new Error("Request failed");
     Object.defineProperty(axiosError, "isAxiosError", { value: true });
@@ -188,7 +171,11 @@ describe("handleGetBookByTitle", () => {
 
     get.mockRejectedValue(axiosError);
 
-    const result = await handleGetBookByTitle({ title: "Test Book" }, clients);
+    const result = await invokeTool(
+      getBookByTitleTool,
+      { title: "Test Book" },
+      clients,
+    );
 
     expect(result).toEqual({
       content: [
@@ -204,7 +191,11 @@ describe("handleGetBookByTitle", () => {
   it("should handle non-axios errors", async () => {
     get.mockRejectedValue(new Error("Unknown Error"));
 
-    const result = await handleGetBookByTitle({ title: "Test Book" }, clients);
+    const result = await invokeTool(
+      getBookByTitleTool,
+      { title: "Test Book" },
+      clients,
+    );
 
     expect(result).toEqual({
       content: [
@@ -227,20 +218,11 @@ describe("handleGetBookByTitle", () => {
       expect(result).toEqual({ title: "Valid Title", limit: 10, offset: 0 });
     });
 
-    it("should reject empty title", () => {
-      expect(GetBookByTitleArgsSchema.safeParse({ title: "" }).success).toBe(
-        false,
-      );
-    });
-
-    it("should reject missing title", () => {
-      expect(GetBookByTitleArgsSchema.safeParse({}).success).toBe(false);
-    });
-
-    it("should reject a non-integer limit", () => {
-      expect(
-        GetBookByTitleArgsSchema.safeParse({ title: "x", limit: 2.5 }).success,
-      ).toBe(false);
-    });
+    it.each([{ title: "" }, { wrongParam: "something" }])(
+      "rejects %j",
+      (args) => {
+        expect(GetBookByTitleArgsSchema.safeParse(args).success).toBe(false);
+      },
+    );
   });
 });

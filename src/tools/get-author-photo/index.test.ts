@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { axiosErrorWithStatus } from "../../test-support/axios-error.js";
-import { InvalidArgumentsError } from "../../utils/errors.js";
+import { invokeTool } from "../../test-support/invoke-tool.js";
+import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
 
-import { handleGetAuthorPhoto } from "./index.js";
+import { GetAuthorPhotoArgsSchema, getAuthorPhotoTool } from "./index.js";
 
 describe("handleGetAuthorPhoto", () => {
   let head: ReturnType<typeof vi.fn>;
@@ -21,7 +22,11 @@ describe("handleGetAuthorPhoto", () => {
   it("should return the photo URL when the photo exists", async () => {
     head.mockResolvedValue({ status: 200 });
 
-    const result = await handleGetAuthorPhoto({ olid: "OL23919A" }, clients);
+    const result = await invokeTool(
+      getAuthorPhotoTool,
+      { olid: "OL23919A" },
+      clients,
+    );
 
     expect(head).toHaveBeenCalledWith("/a/olid/OL23919A-L.jpg", {
       params: { default: false },
@@ -39,7 +44,11 @@ describe("handleGetAuthorPhoto", () => {
   it("should report when no photo is available", async () => {
     head.mockRejectedValue(axiosErrorWithStatus(404, "Not Found"));
 
-    const result = await handleGetAuthorPhoto({ olid: "OL99999999A" }, clients);
+    const result = await invokeTool(
+      getAuthorPhotoTool,
+      { olid: "OL99999999A" },
+      clients,
+    );
 
     expect(result).toEqual({
       content: [
@@ -56,7 +65,11 @@ describe("handleGetAuthorPhoto", () => {
   it("should return an error result for a failing status other than 404", async () => {
     head.mockRejectedValue(axiosErrorWithStatus(503, "Service Unavailable"));
 
-    const result = await handleGetAuthorPhoto({ olid: "OL23919A" }, clients);
+    const result = await invokeTool(
+      getAuthorPhotoTool,
+      { olid: "OL23919A" },
+      clients,
+    );
 
     expect(result).toEqual({
       content: [
@@ -72,7 +85,11 @@ describe("handleGetAuthorPhoto", () => {
   it("should return an error result when the request fails", async () => {
     head.mockRejectedValue(new Error("socket hang up"));
 
-    const result = await handleGetAuthorPhoto({ olid: "OL23919A" }, clients);
+    const result = await invokeTool(
+      getAuthorPhotoTool,
+      { olid: "OL23919A" },
+      clients,
+    );
 
     expect(result).toEqual({
       content: [
@@ -82,44 +99,22 @@ describe("handleGetAuthorPhoto", () => {
     });
   });
 
-  it("should reject for invalid OLID format", async () => {
-    await expect(
-      handleGetAuthorPhoto({ olid: "invalid-olid-format" }, clients),
-    ).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_author_photo: olid: OLID must be in the format OL<number>A",
-      ),
-    );
-  });
-
-  it("should reject for empty OLID", async () => {
-    await expect(handleGetAuthorPhoto({ olid: "" }, clients)).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_author_photo: olid: OLID cannot be empty, olid: OLID must be in the format OL<number>A",
-      ),
-    );
-  });
-
-  it("should reject if OLID is missing", async () => {
-    await expect(handleGetAuthorPhoto({}, clients)).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_author_photo: olid: Invalid input: expected string, received undefined",
-      ),
-    );
-  });
-
-  it("should reject for non-object arguments", async () => {
-    await expect(handleGetAuthorPhoto(null, clients)).rejects.toThrow(
-      new InvalidArgumentsError(
-        "Invalid arguments for get_author_photo: : Invalid input: expected object, received null",
-      ),
-    );
-  });
-
-  it("should not make a request when validation fails", async () => {
-    await expect(handleGetAuthorPhoto({ olid: "" }, clients)).rejects.toThrow(
-      InvalidArgumentsError,
-    );
-    expect(head).not.toHaveBeenCalled();
+  describe("GetAuthorPhotoArgsSchema", () => {
+    it.each([
+      [
+        { olid: "invalid-olid-format" },
+        ["olid: OLID must be in the format OL<number>A"],
+      ],
+      [
+        { olid: "" },
+        [
+          "olid: OLID cannot be empty",
+          "olid: OLID must be in the format OL<number>A",
+        ],
+      ],
+      [{}, ["olid: Invalid input: expected string, received undefined"]],
+    ])("rejects %j", (args, issues) => {
+      expect(schemaIssues(GetAuthorPhotoArgsSchema, args)).toEqual(issues);
+    });
   });
 });

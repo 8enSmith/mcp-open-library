@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { parseArgs, toErrorResult } from "../../utils/errors.js";
+import { toErrorResult } from "../../utils/errors.js";
 import { jsonResult, textResult } from "../../utils/results.js";
 import { searchLimitSchema, searchOffsetSchema } from "../../utils/search.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import {
   AuthorInfo,
@@ -20,13 +20,9 @@ export const GetAuthorsByNameArgsSchema = z.object({
   offset: searchOffsetSchema,
 });
 
-const handleGetAuthorsByName: ToolHandler = async (args, clients) => {
-  const {
-    name: authorName,
-    limit,
-    offset,
-  } = parseArgs(GetAuthorsByNameArgsSchema, args, "get_authors_by_name");
-
+const handleGetAuthorsByName: ToolHandler<
+  typeof GetAuthorsByNameArgsSchema
+> = async ({ name: authorName, limit, offset }, clients) => {
   try {
     const response = await clients.api.get<OpenLibraryAuthorSearchResponse>(
       "/search/authors.json",
@@ -61,7 +57,7 @@ const handleGetAuthorsByName: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getAuthorsByNameTool: ToolDefinition = {
+export const getAuthorsByNameTool = defineTool({
   name: "get_authors_by_name",
   title: "Find authors by name",
   description:
@@ -69,6 +65,4 @@ export const getAuthorsByNameTool: ToolDefinition = {
   schema: GetAuthorsByNameArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetAuthorsByName,
-};
-
-export { handleGetAuthorsByName };
+});

@@ -20,5 +20,3 @@ export const TOOLS: ToolDefinition[] = [
   getAuthorPhotoTool,
   getBookCoverTool,
 ];
-
-export const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));

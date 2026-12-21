@@ -1,7 +1,7 @@
 import { AxiosInstance } from "axios";
 import { z } from "zod";
 
-import { isNotFound, parseArgs, toErrorResult } from "../../utils/errors.js";
+import { isNotFound, toErrorResult } from "../../utils/errors.js";
 import { errorTextResult, jsonResult } from "../../utils/results.js";
 import { normaliseIsbn } from "../../utils/search.js";
 import {
@@ -11,7 +11,7 @@ import {
   withoutEmpty,
   workKeySchema,
 } from "../../utils/works.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import {
   EditionSummary,
@@ -114,13 +114,9 @@ function toEditionSummary(record: OpenLibraryEditionRecord): EditionSummary {
   });
 }
 
-const handleGetWorkEditions: ToolHandler = async (args, clients) => {
-  const {
-    work_key: workKey,
-    limit,
-    offset,
-  } = parseArgs(GetWorkEditionsArgsSchema, args, "get_work_editions");
-
+const handleGetWorkEditions: ToolHandler<
+  typeof GetWorkEditionsArgsSchema
+> = async ({ work_key: workKey, limit, offset }, clients) => {
   try {
     const found = await findEditions(clients.api, toBareKey(workKey), {
       limit,
@@ -145,7 +141,7 @@ const handleGetWorkEditions: ToolHandler = async (args, clients) => {
   }
 };
 
-export const getWorkEditionsTool: ToolDefinition = {
+export const getWorkEditionsTool = defineTool({
   name: "get_work_editions",
   title: "List editions of a work",
   description:
@@ -153,6 +149,4 @@ export const getWorkEditionsTool: ToolDefinition = {
   schema: GetWorkEditionsArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetWorkEditions,
-};
-
-export { handleGetWorkEditions };
+});

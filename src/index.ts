@@ -1,99 +1,76 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import {
-  CallToolRequestSchema,
-  ErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-} from "@modelcontextprotocol/sdk/types.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
-import { TOOLS, TOOLS_BY_NAME } from "./tools/registry.js";
+import { TOOLS } from "./tools/registry.js";
 import { toToolError } from "./utils/errors.js";
-import { createOpenLibraryClients, OpenLibraryClients } from "./utils/http.js";
+import { createOpenLibraryClients } from "./utils/http.js";
 import { isMainModule } from "./utils/main-module.js";
-import { toInputSchema } from "./utils/schema.js";
 
 const pkg = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ) as { version: string };
 
-class OpenLibraryServer {
-  private server: Server;
-  private clients: OpenLibraryClients;
+const logError = (error: unknown) => console.error("[MCP Error]", error);
 
-  constructor() {
-    this.server = new Server(
-      {
-        name: "mcp-open-library",
-        version: pkg.version,
+function createServer(): McpServer {
+  const server = new McpServer(
+    {
+      name: "mcp-open-library",
+      version: pkg.version,
+    },
+    {
+      capabilities: {
+        tools: { listChanged: false },
       },
+    },
+  );
+
+  const clients = createOpenLibraryClients(pkg.version);
+
+  for (const tool of TOOLS) {
+    server.registerTool(
+      tool.name,
       {
-        capabilities: {
-          tools: {},
-        },
-      },
-    );
-
-    this.clients = createOpenLibraryClients(pkg.version);
-
-    this.setupToolHandlers();
-
-    this.server.onerror = (error) => console.error("[MCP Error]", error);
-  }
-
-  private setupToolHandlers() {
-    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: TOOLS.map((tool) => ({
-        name: tool.name,
         title: tool.title,
         description: tool.description,
-        inputSchema: toInputSchema(tool.schema),
+        inputSchema: tool.schema,
         annotations: tool.annotations,
-      })),
-    }));
-
-    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
-      const { name, arguments: args } = request.params;
-      const tool = TOOLS_BY_NAME.get(name);
-
-      // Failing to *find* a tool is a protocol error; everything a tool itself
-      // raises — including rejected arguments — comes back as a tool error the
-      // model can read and correct.
-      if (!tool) {
-        throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
-      }
-
-      try {
-        return await tool.handler(args, this.clients);
-      } catch (error) {
-        return toToolError(error, name);
-      }
-    });
+      },
+      async (args) => {
+        try {
+          return await tool.handler(args, clients);
+        } catch (error) {
+          return toToolError(error, tool.name);
+        }
+      },
+    );
   }
 
-  // Registered here rather than in the constructor: the handler exists to close
-  // a connected transport, and a process-wide listener is a side effect that
-  // merely constructing the server should not have. Tests build one per case,
-  // which accumulated listeners past Node's warning threshold.
-  async run() {
-    const transport = new StdioServerTransport();
-    await this.server.connect(transport);
+  server.server.onerror = logError;
 
-    process.on("SIGINT", async () => {
-      await this.server.close();
-      process.exit(0);
-    });
+  return server;
+}
 
-    console.error("Open Library MCP server running on stdio");
-  }
+// Registered here rather than in the factory: the handler exists to close
+// a connected transport, and a process-wide listener is a side effect that
+// merely constructing the server should not have. Tests build one per case,
+// which accumulated listeners past Node's warning threshold.
+function main() {
+  const connection = serveStdio(createServer, { onerror: logError });
+
+  process.on("SIGINT", async () => {
+    await connection.close();
+    process.exit(0);
+  });
+
+  console.error("Open Library MCP server running on stdio");
 }
 
 if (isMainModule(import.meta.url)) {
-  const server = new OpenLibraryServer();
-  server.run().catch(console.error);
+  main();
 }
 
-export { OpenLibraryServer };
+export { createServer };

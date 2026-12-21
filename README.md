@@ -103,13 +103,11 @@ npm run build
 
   1. Ensure you are running node v22.23.4 (it'll probably work on a newer version of node but this is what Im using for this test). If you have `nvm` installed run `nvm use`.
   2. In the `mcp-open-library` root directory run `npm run build`
-  3. Next run `npm run inspector`. Once built, click the URL with the `MCP_PROXY_AUTH_TOKEN` query string parameter to open the Inspector.
-  4. In the Inspector, choose 'STDIO' transport
-  5. Make sure the command is set to 'build/index.js'
-  6. Click the 'Connect' button in the Inspector - you'll now connect to the server
-  7. Click 'Tools' in the top right menu bar
-  8. Try running a tool e.g. click get_book_by_title
-  9. Search for a book e.g. In the title box enter 'The Hobbit' and then click 'Run Tool'. Server will then return book details.
+  3. Next run `npm run inspector`. Once built, click the URL with the `MCP_INSPECTOR_API_TOKEN` query string parameter to open the Inspector.
+  4. The server is already listed as 'index.js' (STDIO, running `build/index.js`). Switch on its toggle to connect. The card then shows 'Connected' and the MCP protocol revision in use, and 'Connection Info' shows the details
+  5. Click 'Tools' in the top menu bar
+  6. Try running a tool e.g. click 'Find books by title' (`get_book_by_title`)
+  7. Search for a book e.g. In the title box enter 'The Hobbit' and then click 'Execute Tool'. The book details appear in the Results panel, and each request to the server is listed in the Messages panel on the right.
 
 ### Using with an MCP Client
 
@@ -510,27 +508,27 @@ npm run inspector http://localhost:8080
 
 ### Project Structure
 
-- `src/index.ts` - The MCP server: builds the HTTP clients and drives both request handlers
-  from the tool registry
+- `src/index.ts` - The MCP server: builds the HTTP clients and registers every tool in the
+  tool registry with the SDK's `McpServer`
 - `src/index.test.ts` - Tests for the server wiring, including a snapshot of the published
   tool schemas
 - `src/tools/<tool-name>/` - One directory per tool, each containing `index.ts` (the
   handler, its Zod argument schema and its `ToolDefinition`), `index.test.ts`, and — for
   tools with a non-trivial API response — a `types.ts` describing that response shape
 - `src/tools/registry.ts` - The `TOOLS` array, the single list of what the server exposes
-- `src/tools/types.ts` - The `ToolDefinition` and `ToolHandler` contracts
+- `src/tools/types.ts` - The `ToolDefinition` and `ToolHandler` contracts, and `defineTool`,
+  which checks each handler against its schema
 - `src/utils/` - Shared plumbing: `http.ts` (the API and covers Axios clients), `errors.ts`
-  (argument parsing and error results), `results.ts`, `schema.ts` (Zod → JSON Schema),
-  `search.ts` (the shared search projection and paging schemas), `covers.ts`, `works.ts` (work
+  (error results), `results.ts`, `search.ts` (the shared search projection and paging schemas), `covers.ts`, `works.ts` (work
   key handling and the redirect-aware work lookup)
 - `scripts/` - Release automation (`sync-server-json.mjs`, `promote-changelog.mjs`,
   `assert-release-consistency.mjs`) and its tests
 
-A tool's input contract is declared once, as a Zod schema. The JSON Schema that MCP clients
-see is generated from it by `toInputSchema`, so the two cannot drift. Field descriptions come
-from `.describe()` on the Zod schema. Note that `.refine()` constraints are dropped in
-translation — a cross-field rule has to be stated in the tool's `description` too, or clients
-will never learn about it.
+A tool's input contract is declared once, as a Zod schema. The SDK generates the JSON Schema
+that MCP clients see from it, and validates every call against it, so the two cannot drift.
+Field descriptions come from `.describe()` on the Zod schema. Note that `.refine()` constraints
+are enforced but cannot be expressed in JSON Schema — a cross-field rule has to be stated in the
+tool's `description` too, or clients will never learn about it.
 
 Adding a tool means creating the directory and adding one entry to `TOOLS` in
 `src/tools/registry.ts`. `src/index.test.ts` derives its expectations from that array, so the
@@ -544,7 +542,7 @@ only test change is an updated schema snapshot (`npx vitest run -u`).
 - `npm run test:precommit` - Run the test suite once and exit
 - `npm run lint` / `npm run lint:fix` - Lint `src` and `scripts` with ESLint
 - `npm run format` - Format code with Prettier
-- `npm run inspector` - Run the MCP Inspector against the server
+- `npm run inspector` - Run the MCP Inspector against the server. It connects on MCP protocol revision 2026-07-28 when the build supports it, and falls back to the 2025 handshake otherwise
 
 ### Running Tests
 

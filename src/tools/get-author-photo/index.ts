@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { resolveCoverUrl } from "../../utils/covers.js";
-import { parseArgs } from "../../utils/errors.js";
-import { READ_ONLY_LOOKUP, ToolDefinition, ToolHandler } from "../types.js";
+import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 export const GetAuthorPhotoArgsSchema = z.object({
   olid: z
@@ -16,13 +15,9 @@ export const GetAuthorPhotoArgsSchema = z.object({
     ),
 });
 
-const handleGetAuthorPhoto: ToolHandler = async (args, clients) => {
-  const { olid } = parseArgs(
-    GetAuthorPhotoArgsSchema,
-    args,
-    "get_author_photo",
-  );
-
+const handleGetAuthorPhoto: ToolHandler<
+  typeof GetAuthorPhotoArgsSchema
+> = async ({ olid }, clients) => {
   return resolveCoverUrl(
     clients.covers,
     `/a/olid/${olid}-L.jpg`,
@@ -31,7 +26,7 @@ const handleGetAuthorPhoto: ToolHandler = async (args, clients) => {
   );
 };
 
-export const getAuthorPhotoTool: ToolDefinition = {
+export const getAuthorPhotoTool = defineTool({
   name: "get_author_photo",
   title: "Get author photo URL",
   description:
@@ -39,6 +34,4 @@ export const getAuthorPhotoTool: ToolDefinition = {
   schema: GetAuthorPhotoArgsSchema,
   annotations: READ_ONLY_LOOKUP,
   handler: handleGetAuthorPhoto,
-};
-
-export { handleGetAuthorPhoto };
+});

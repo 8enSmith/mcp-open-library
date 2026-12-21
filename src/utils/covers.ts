@@ -1,4 +1,4 @@
-import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolResult } from "@modelcontextprotocol/server";
 import { AxiosInstance } from "axios";
 
 import { isNotFound, toErrorResult } from "./errors.js";
