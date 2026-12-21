@@ -34,7 +34,7 @@
     "version": "node scripts/sync-server-json.mjs && node scripts/promote-changelog.mjs && git add server.json CHANGELOG.md",
     "prepare": "npm run build",
     "watch": "tsc --watch",
-    "inspector": "npx @modelcontextprotocol/inspector build/index.js",
+    "inspector": "npx @modelcontextprotocol/inspector@2 --protocol-era auto build/index.js",
     "test": "vitest",
     "format": "prettier --write src/**/*.ts",
     "lint": "eslint src scripts",
@@ -42,7 +42,7 @@
     "test:precommit": "vitest run"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "axios": "^1.21.1",
     "zod": "^4.6.6"
   },
@@ -50,6 +50,7 @@
     "@eslint/compat": "^1.2.8",
     "@eslint/eslintrc": "^3.3.1",
     "@eslint/js": "^9.25.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^22.20.5",
     "@typescript-eslint/eslint-plugin": "^8.30.1",
     "@typescript-eslint/parser": "^8.30.1",
@@ -207,5 +208,8 @@
       "eslint --fix",
       "prettier --write"
     ]
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

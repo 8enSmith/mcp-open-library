@@ -13,7 +13,7 @@ npm run test:precommit   # vitest run (single pass) — what CI and the pre-comm
 npm run lint             # eslint src scripts
 npm run lint:fix
 npm run format           # prettier --write src/**/*.ts
-npm run inspector        # MCP Inspector against build/index.js (build first)
+npm run inspector        # MCP Inspector against build/index.js (build first); 2026-07-28 era, falling back to the 2025 handshake
 ```
 
 Run a single test file or case:
@@ -34,22 +34,22 @@ The husky pre-commit hook runs `lint-staged` (eslint --fix + prettier) followed 
 
 An MCP stdio server wrapping the Open Library HTTP API. Three layers:
 
-**`src/index.ts`** — the `OpenLibraryServer` class. Builds the two `axios` clients via `createOpenLibraryClients`, then drives both request handlers from `TOOLS`: `ListTools` maps the registry through `toInputSchema`, and `CallTool` looks the tool up by name. Reads its version at runtime from `../package.json` relative to `import.meta.url` (resolves to the package root from `build/index.js`). The `run()` call is gated on `process.argv[1] === new URL(import.meta.url).pathname` so importing the module in tests doesn't start a transport. `run()` also owns the `SIGINT` handler: the constructor deliberately installs no process-wide listener, because the suite builds a server per test and those listeners accumulate (`src/index.test.ts` asserts construction adds none).
+**`src/index.ts`** — `createServer`, a factory returning an `McpServer`. Builds the two `axios` clients via `createOpenLibraryClients`, then registers every tool in `TOOLS` with `registerTool`, passing its zod schema as `inputSchema`; the SDK lists the tools, validates arguments and dispatches calls. It declares `tools: { listChanged: false }` because the list never changes, where `McpServer` would otherwise advertise `true`. Reads its version at runtime from `../package.json` relative to `import.meta.url` (resolves to the package root from `build/index.js`). The `main()` call is gated on `isMainModule(import.meta.url)` so importing the module in tests doesn't start a transport. `main()` hands the factory to `serveStdio`, which serves both 2025-era clients (`initialize` handshake) and 2026-07-28 clients; connecting a server straight to a `StdioServerTransport` would serve 2025-era clients only. `main()` also owns the `SIGINT` handler: the factory deliberately installs no process-wide listener, because the suite builds a server per test and those listeners accumulate (`src/index.test.ts` asserts construction adds none).
+
+The SDK is v2 (`@modelcontextprotocol/server`). `src/index.test.ts` drives a real `createServer()` through the v2 client (`@modelcontextprotocol/client`, a devDependency) over `InMemoryTransport`, so the boundary tests exercise the SDK's own validation and dispatch rather than a mock of it.
 
 **`src/tools/<tool-name>/`** — one directory per tool, each with `index.ts` (handler, zod arg schema, and the exported `ToolDefinition`), optional `types.ts` (Open Library API response shapes), and `index.test.ts`. `src/tools/registry.ts` collects the definitions into `TOOLS`; `src/tools/index.ts` re-exports everything.
 
-**`src/utils/`** — `http.ts` (client factory; User-Agent and 15s timeout), `errors.ts` (`parseArgs`, `isNotFound`, `describeError`, `toErrorResult`), `results.ts` (`textResult`, `errorTextResult`, `jsonResult`), `schema.ts` (`toInputSchema`), `search.ts` (shared `/search.json` projection and paging schemas), `covers.ts` (cover existence check), `works.ts` (work key schema, bare-key and cover helpers, redirect-aware `fetchWork`). `src/test-support/` holds test-only helpers — `axiosErrorWithStatus`, the one place the shape of an axios failure is constructed, and `fakeClients`/`jsonBody`, which fake the `api` client by URL (an unrouted URL answers 404) and parse a `jsonResult`.
+**`src/utils/`** — `http.ts` (client factory; User-Agent and 15s timeout), `errors.ts` (`parseArgs`, `isNotFound`, `describeError`, `toErrorResult`, `toToolError`), `results.ts` (`textResult`, `errorTextResult`, `jsonResult`), `search.ts` (shared `/search.json` projection and paging schemas), `covers.ts` (cover existence check), `works.ts` (work key schema, bare-key and cover helpers, redirect-aware `fetchWork`). `src/test-support/` holds test-only helpers — `axiosErrorWithStatus`, the one place the shape of an axios failure is constructed, and `fakeClients`/`jsonBody`, which fake the `api` client by URL (an unrouted URL answers 404) and parse a `jsonResult`.
 
-Every handler has the same signature: `(args: unknown, clients: OpenLibraryClients)`, where `clients` is `{ api, covers }` — `api` is based at `https://openlibrary.org`, `covers` at `https://covers.openlibrary.org`. The uniform signature is what lets `CallTool` dispatch generically.
+Every handler has the same signature: `(args: unknown, clients: OpenLibraryClients)`, where `clients` is `{ api, covers }` — `api` is based at `https://openlibrary.org`, `covers` at `https://covers.openlibrary.org`. The uniform signature is what lets `createServer` register every tool in one loop. Handlers still run `args` through `parseArgs` even though the SDK has already validated them: it never fails in production, but it gives the handler typed arguments and lets the unit tests call handlers directly.
 
 ### Tool schemas are generated from zod
 
-A tool's input contract is declared **once**, as a zod schema. `toInputSchema` (`src/utils/schema.ts`) converts it with `z.toJSONSchema(schema, { io: "input" })` for the `ListTools` response. Two things to know:
+A tool's input contract is declared **once**, as a zod object schema. The SDK publishes it in `tools/list` through zod's own JSON Schema conversion (`io: "input"`, draft 2020-12, with a `$schema` key), and validates every call against it before the handler runs. A rejected call comes back as an `isError` result reading `Input validation error: Invalid arguments for tool <name>: <path>: <message>`. Two things to know:
 
-- **`io: "input"` is mandatory.** The default (`"output"`) throws on any schema containing a transform, and marks defaulted fields as `required`.
-- **`.refine()` is silently dropped.** Cross-field rules (like `search_books` requiring at least one criterion) must be repeated in the tool's `description`, or clients never learn about them.
-
-Because `io: "input"` reports the *pre*-transform type, a `z.string().transform(...).pipe(z.enum([...]))` would publish a bare `{type: "string"}` and lose the enum. `get_book_by_id` therefore declares a plain enum and lowercases `idType` before calling `parseArgs`.
+- **`.refine()` is enforced but not published.** The SDK validates with the full schema, so a cross-field rule (like `search_books` requiring at least one criterion) does reject bad calls, but JSON Schema cannot express it. Repeat it in the tool's `description`, or clients never learn about it up front.
+- **A transform hides the accepted values.** The published schema is the *pre*-transform input, so a `z.string().transform(...).pipe(z.enum([...]))` would publish a bare `{type: "string"}` and lose the enum. Declare the accepted values directly, as `get_book_by_id`'s lowercase-only `idType` enum does.
 
 Adding a tool means two edits: a new directory under `src/tools/`, and an entry in `TOOLS` in `src/tools/registry.ts`. `src/index.test.ts` derives its assertions from `TOOLS`, so the only test change is refreshing the schema snapshot with `npx vitest run -u`.
 
@@ -57,9 +57,9 @@ Adding a tool means two edits: a new directory under `src/tools/`, and an entry 
 
 The rule comes from the spec's `CallToolResult.isError` docs: errors originating from a tool "SHOULD be reported inside the result object, with `isError` set to `true`, *not* as an MCP protocol-level error response. Otherwise, the LLM would not be able to see that an error occurred and self-correct." Only failures in *finding* a tool stay protocol-level.
 
-So: **the only thrown `McpError` is `MethodNotFound` for an unknown tool name**, in the `CallTool` handler. Everything else is a returned `CallToolResult`.
+So: **the only protocol-level error is the SDK's `InvalidParams` (-32602, `Tool <name> not found`) for an unknown tool name**. Everything else is a returned `CallToolResult`, including arguments that fail the schema, which the SDK turns into an `isError` result before the handler runs.
 
-Handlers may still `throw` — `parseArgs` throws `InvalidArgumentsError` on bad arguments — but `CallTool` wraps every handler call and converts anything thrown into a tool error via `toToolError`. That catch is also the backstop for unexpected exceptions, so a bug in a handler degrades to `isError` rather than breaking the call. Handler unit tests therefore assert `rejects.toThrow(InvalidArgumentsError)`, while `src/index.test.ts` asserts the converted `isError` result at the boundary.
+Handlers may still `throw`. The callback `createServer` registers wraps every handler call and converts anything thrown into a tool error via `toToolError`, which logs it and reports `Unexpected error in <tool>: <message>`; the SDK would also catch the throw, but it returns the bare message and logs nothing. That catch is the backstop for unexpected exceptions, so a bug in a handler degrades to `isError` rather than breaking the call. Handler unit tests call handlers directly and assert `rejects.toThrow(InvalidArgumentsError)` for bad arguments, while `src/index.test.ts` asserts the SDK's `isError` result at the boundary.
 
 Use the helpers rather than hand-rolling results: `textResult` for an ordinary empty/negative result (no `isError` — "no books found" is a valid answer), `errorTextResult` for a tool-specific failure message (a 404 for a named key), and `toErrorResult(error, toolName)` inside a handler's `catch` for anything thrown by axios. `toErrorResult` logs and produces `Open Library API error: <status> <reason>`; all failure results set `isError: true`.
 

@@ -1,13 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync } from "node:fs";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { Client } from "@modelcontextprotocol/client";
 import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  McpError,
-  ErrorCode,
-} from "@modelcontextprotocol/sdk/types.js";
+  InMemoryTransport,
+  ProtocolErrorCode,
+} from "@modelcontextprotocol/server";
 import axios from "axios";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Mock } from "vitest";
@@ -16,75 +14,50 @@ import { TOOLS, TOOLS_BY_NAME } from "./tools/registry.js";
 import { COVERS_BASE_URL } from "./utils/http.js";
 import { SEARCH_FIELDS } from "./utils/search.js";
 
-import { OpenLibraryServer } from "./index.js";
-
-vi.mock("@modelcontextprotocol/sdk/server/index.js", () => {
-  const mockServer = {
-    setRequestHandler: vi.fn(),
-    connect: vi.fn().mockResolvedValue(undefined),
-    close: vi.fn().mockResolvedValue(undefined),
-    onerror: vi.fn(),
-  };
-  return {
-    Server: vi.fn(function () {
-      return mockServer;
-    }),
-  };
-});
+import { createServer } from "./index.js";
 
 vi.mock("axios");
 const mockedAxios = vi.mocked(axios, true);
 
-describe("OpenLibraryServer", () => {
-  let mockMcpServer: {
-    setRequestHandler: Mock<
-      (schema: any, handler: (...args: any[]) => Promise<any>) => void
-    >;
-    connect: Mock<(transport: any) => Promise<void>>;
-    close: Mock<() => Promise<void>>;
-    onerror: Mock<(error: any) => void>;
-  };
+describe("createServer", () => {
+  let client: Client;
   let apiClient: { get: Mock; head: Mock };
   let coversClient: { get: Mock; head: Mock };
 
-  function getHandler(schema: unknown) {
-    const handler = mockMcpServer.setRequestHandler.mock.calls.find(
-      (call: [any, (...args: any[]) => Promise<any>]) => call[0] === schema,
-    )?.[1];
-    expect(handler).toBeDefined();
-    return handler as (request: any) => Promise<any>;
-  }
+  const listTools = (): Promise<any> => client.listTools();
+  const callTool = (name: string, args: unknown): Promise<any> =>
+    client.callTool({ name, arguments: args as Record<string, unknown> });
 
-  const listTools = () => getHandler(ListToolsRequestSchema)({});
-  const callTool = (name: string, args: unknown) =>
-    getHandler(CallToolRequestSchema)({ params: { name, arguments: args } });
-
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     apiClient = { get: vi.fn(), head: vi.fn() };
     coversClient = { get: vi.fn(), head: vi.fn() };
-    // Both clients are created in the constructor, so this has to be in place
+    // Both clients are created in the factory, so this has to be in place
     // before the server is built. They are kept distinct so that a tool
     // reaching for the wrong host fails the assertions rather than passing.
     mockedAxios.create.mockImplementation(((config?: { baseURL?: string }) =>
       config?.baseURL === COVERS_BASE_URL ? coversClient : apiClient) as any);
-    new OpenLibraryServer();
-    mockMcpServer = (Server as any).mock.results[0].value;
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await createServer().connect(serverTransport);
+    client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientTransport);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await client.close();
     // clearAllMocks resets calls but leaves spies installed, so the
     // console.error stub below would otherwise outlive its test.
     vi.restoreAllMocks();
   });
 
-  // Signal handling belongs to run(), not construction. The suite builds a
-  // server per test, so a listener registered in the constructor accumulated
+  // Signal handling belongs to main(), not construction. The suite builds a
+  // server per test, so a listener registered in the factory accumulated
   // once per case and tripped Node's max-listeners warning.
   it("does not register a process listener when constructed", () => {
     const before = process.listenerCount("SIGINT");
 
-    new OpenLibraryServer();
+    createServer();
 
     expect(process.listenerCount("SIGINT")).toBe(before);
   });
@@ -94,10 +67,10 @@ describe("OpenLibraryServer", () => {
       readFileSync(new URL("../package.json", import.meta.url), "utf8"),
     ) as { version: string };
 
-    const [implementation] = (Server as any).mock.calls[0];
+    const implementation = client.getServerVersion();
 
-    expect(implementation.version).toBe(pkg.version);
-    expect(implementation.name).toBe("mcp-open-library");
+    expect(implementation?.version).toBe(pkg.version);
+    expect(implementation?.name).toBe("mcp-open-library");
   });
 
   describe("ListTools", () => {
@@ -139,7 +112,7 @@ describe("OpenLibraryServer", () => {
     // surface for any change to what clients are told a tool accepts.
     it("matches the published tool schemas", async () => {
       const result = await listTools();
-      expect(result.tools).toMatchSnapshot();
+      expect(JSON.parse(JSON.stringify(result.tools))).toMatchSnapshot();
     });
   });
 
@@ -223,13 +196,14 @@ describe("OpenLibraryServer", () => {
     });
 
     // Failing to find a tool is one of the cases the spec keeps at the
-    // protocol level, so this stays a thrown McpError.
+    // protocol level, so this stays a thrown ProtocolError.
     it("rejects an unknown tool as a protocol error", async () => {
       await expect(
         callTool("unknown_tool", { title: "The Hobbit" }),
-      ).rejects.toThrow(
-        new McpError(ErrorCode.MethodNotFound, "Unknown tool: unknown_tool"),
-      );
+      ).rejects.toMatchObject({
+        code: ProtocolErrorCode.InvalidParams,
+        message: expect.stringContaining("Tool unknown_tool not found"),
+      });
       expect(apiClient.get).not.toHaveBeenCalled();
     });
 
@@ -240,7 +214,7 @@ describe("OpenLibraryServer", () => {
 
       expect(result.isError).toBe(true);
       expect(result.content[0].text).toBe(
-        "Invalid arguments for search_books: limit: Too big: expected number to be <=50",
+        "Input validation error: Invalid arguments for tool search_books: limit: Too big: expected number to be <=50",
       );
       expect(apiClient.get).not.toHaveBeenCalled();
     });

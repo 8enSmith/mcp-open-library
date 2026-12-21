@@ -1,7 +1,4 @@
-import {
-  CallToolResult,
-  ToolAnnotations,
-} from "@modelcontextprotocol/sdk/types.js";
+import { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { OpenLibraryClients } from "../utils/http.js";

@@ -15,32 +15,17 @@ export const GetBookByIdArgsSchema = z.object({
     .enum(["isbn", "lccn", "oclc", "olid"], {
       message: "idType must be one of: isbn, lccn, oclc, olid",
     })
-    .describe(
-      "The type of identifier used (isbn, lccn, oclc, olid). Case-insensitive.",
-    ),
+    .describe("The type of identifier used (isbn, lccn, oclc, olid)."),
   idValue: z
     .string()
     .min(1, { message: "idValue cannot be empty" })
     .describe("The value of the identifier."),
 });
 
-// Normalised before validation rather than inside the schema: a zod transform
-// would erase the enum from the generated JSON Schema, hiding the accepted
-// values from clients.
-function normaliseIdType(args: unknown): unknown {
-  if (args && typeof args === "object" && "idType" in args) {
-    const { idType } = args as { idType: unknown };
-    if (typeof idType === "string") {
-      return { ...args, idType: idType.toLowerCase() };
-    }
-  }
-  return args;
-}
-
 const handleGetBookById: ToolHandler = async (args, clients) => {
   const { idType, idValue } = parseArgs(
     GetBookByIdArgsSchema,
-    normaliseIdType(args),
+    args,
     "get_book_by_id",
   );
 

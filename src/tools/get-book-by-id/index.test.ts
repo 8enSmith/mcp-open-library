@@ -144,33 +144,14 @@ describe("handleGetBookById", () => {
     expect(parsedResult).toHaveProperty("olid", ["OL25189068M"]);
   });
 
-  it("should accept an uppercase idType", async () => {
-    get.mockResolvedValue({ data: { records: {}, items: [] } });
-
-    await handleGetBookById({ idType: "ISBN", idValue: "123" }, clients);
-
-    expect(get).toHaveBeenCalledWith("/api/volumes/brief/isbn/123.json");
-  });
-
-  it("should reject for invalid arguments", async () => {
-    const invalidArgs = { idType: "invalid", idValue: "123" };
-
-    await expect(handleGetBookById(invalidArgs, clients)).rejects.toThrow(
-      InvalidArgumentsError,
+  it.each(["invalid", "ISBN"])("should reject idType %j", async (idType) => {
+    await expect(
+      handleGetBookById({ idType, idValue: "123" }, clients),
+    ).rejects.toThrow(
+      new InvalidArgumentsError(
+        "Invalid arguments for get_book_by_id: idType: idType must be one of: isbn, lccn, oclc, olid",
+      ),
     );
-
-    try {
-      await handleGetBookById(invalidArgs, clients);
-      expect.unreachable("expected handleGetBookById to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(InvalidArgumentsError);
-      expect((error as Error).message).toContain(
-        "Invalid arguments for get_book_by_id",
-      );
-      expect((error as Error).message).toContain(
-        "idType must be one of: isbn, lccn, oclc, olid",
-      );
-    }
     expect(get).not.toHaveBeenCalled();
   });
 
