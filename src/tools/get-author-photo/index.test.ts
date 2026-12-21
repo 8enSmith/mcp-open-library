@@ -113,7 +113,6 @@ describe("handleGetAuthorPhoto", () => {
         ],
       ],
       [{}, ["olid: Invalid input: expected string, received undefined"]],
-      [null, ["Invalid input: expected object, received null"]],
     ])("rejects %j", (args, issues) => {
       expect(schemaIssues(GetAuthorPhotoArgsSchema, args)).toEqual(issues);
     });

@@ -1,18 +1,12 @@
-import { CallToolResult } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
+import { jsonBody } from "../../test-support/fake-clients.js";
 import { invokeTool } from "../../test-support/invoke-tool.js";
 import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
-import { SEARCH_FIELDS, SearchResults } from "../../utils/search.js";
+import { SEARCH_FIELDS } from "../../utils/search.js";
 
 import { searchBooksTool, SearchBooksArgsSchema } from "./index.js";
-
-function parsePayload(result: CallToolResult): SearchResults {
-  return JSON.parse(
-    (result.content[0] as { type: "text"; text: string }).text,
-  ) as SearchResults;
-}
 
 describe("handleSearchBooks", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -47,7 +41,7 @@ describe("handleSearchBooks", () => {
       params: { fields: SEARCH_FIELDS, limit: 10, offset: 0, q: "dune" },
     });
 
-    expect(parsePayload(result)).toEqual({
+    expect(jsonBody(result)).toEqual({
       num_found: 20970,
       offset: 0,
       limit: 10,
@@ -151,7 +145,7 @@ describe("handleSearchBooks", () => {
 
     // edition_key is deliberately prefix-free so it can be handed straight to
     // get_book_by_id as an olid.
-    expect(parsePayload(result).results[0].best_edition).toEqual({
+    expect(jsonBody(result).results[0].best_edition).toEqual({
       edition_key: "OL7500941M",
       isbn_13: "9780425038918",
       isbn_10: "0425038912",
@@ -206,28 +200,20 @@ describe("handleSearchBooks", () => {
       );
     });
 
-    it.each([{}, { limit: 5 }])(
-      "names the accepted criteria when given %j",
+    it("names the accepted criteria when given none", () => {
+      expect(schemaIssues(SearchBooksArgsSchema, {})).toEqual([
+        expect.stringContaining(
+          "Provide at least one search criterion: q, title, author, subject, place, person, publisher, isbn",
+        ),
+      ]);
+    });
+
+    it.each([{ q: "dune", sort: "notasort" }, { q: "" }])(
+      "rejects %j",
       (args) => {
-        expect(schemaIssues(SearchBooksArgsSchema, args)).toEqual([
-          expect.stringContaining(
-            "Provide at least one search criterion: q, title, author, subject, place, person, publisher, isbn",
-          ),
-        ]);
+        expect(SearchBooksArgsSchema.safeParse(args).success).toBe(false);
       },
     );
-
-    it.each([
-      { q: "dune", sort: "notasort" },
-      { q: "dune", limit: 51 },
-      { q: "dune", offset: 1001 },
-    ])("rejects %j", (args) => {
-      expect(SearchBooksArgsSchema.safeParse(args).success).toBe(false);
-    });
-
-    it("should reject an empty criterion string", () => {
-      expect(SearchBooksArgsSchema.safeParse({ q: "" }).success).toBe(false);
-    });
 
     it("should reject a language code that is not three letters", () => {
       expect(

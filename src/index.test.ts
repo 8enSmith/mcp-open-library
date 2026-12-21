@@ -10,7 +10,8 @@ import axios from "axios";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Mock } from "vitest";
 
-import { TOOLS, TOOLS_BY_NAME } from "./tools/registry.js";
+import { getAuthorInfoTool } from "./tools/get-author-info/index.js";
+import { TOOLS } from "./tools/registry.js";
 import { COVERS_BASE_URL } from "./utils/http.js";
 import { SEARCH_FIELDS } from "./utils/search.js";
 
@@ -245,13 +246,14 @@ describe("createServer", () => {
     });
 
     // The boundary in src/index.ts is the backstop for a handler bug: without
-    // it, a throw escaping a handler's own catch would break the call instead of
-    // reaching the model. Every handler catches its request failures, so the
-    // only way to exercise it is to throw past one.
+    // it, a throw escaping a handler's own catch would reach the model as a bare
+    // message, with nothing logged. Every handler catches its request failures,
+    // so the only way to exercise it is to throw past one.
     it("converts a throw that escapes a handler into a tool error", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
-      const tool = TOOLS_BY_NAME.get("get_author_info");
-      vi.spyOn(tool!, "handler").mockRejectedValue(new TypeError("boom"));
+      vi.spyOn(getAuthorInfoTool, "handler").mockRejectedValue(
+        new TypeError("boom"),
+      );
 
       const result = await callTool("get_author_info", {
         author_key: "OL23919A",

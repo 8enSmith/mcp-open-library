@@ -8,7 +8,7 @@ export type ToolHandler<S extends z.ZodObject> = (
   clients: OpenLibraryClients,
 ) => Promise<CallToolResult>;
 
-interface TypedToolDefinition<S extends z.ZodObject> {
+export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   name: string;
   title: string;
   description: string;
@@ -17,12 +17,10 @@ interface TypedToolDefinition<S extends z.ZodObject> {
   handler: ToolHandler<S>;
 }
 
-export type ToolDefinition = TypedToolDefinition<z.ZodObject>;
-
 export function defineTool<S extends z.ZodObject>(
-  tool: TypedToolDefinition<S>,
-): ToolDefinition {
-  return tool as unknown as ToolDefinition;
+  tool: ToolDefinition<S>,
+): ToolDefinition<S> {
+  return tool;
 }
 
 /**

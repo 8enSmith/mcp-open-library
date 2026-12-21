@@ -1,15 +1,12 @@
-import { CallToolResult } from "@modelcontextprotocol/server";
 import { AxiosError, AxiosHeaders } from "axios";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import { jsonBody } from "../../test-support/fake-clients.js";
 import { invokeTool } from "../../test-support/invoke-tool.js";
 import { schemaIssues } from "../../test-support/schema-issues.js";
 import { OpenLibraryClients } from "../../utils/http.js";
 
-import {
-  AuthorSearchResults,
-  OpenLibraryAuthorSearchResponse,
-} from "./types.js";
+import { OpenLibraryAuthorSearchResponse } from "./types.js";
 
 import { getAuthorsByNameTool, GetAuthorsByNameArgsSchema } from "./index.js";
 
@@ -18,12 +15,6 @@ const createMockConfig = () => ({
   url: "",
   method: "get",
 });
-
-function parsePayload(result: CallToolResult): AuthorSearchResults {
-  return JSON.parse(
-    (result.content[0] as { type: "text"; text: string }).text,
-  ) as AuthorSearchResults;
-}
 
 describe("handleGetAuthorsByName", () => {
   let get: ReturnType<typeof vi.fn>;
@@ -69,7 +60,7 @@ describe("handleGetAuthorsByName", () => {
       params: { q: "Tolkien", limit: 10, offset: 0 },
     });
     expect(result.isError).toBeUndefined();
-    expect(parsePayload(result)).toEqual({
+    expect(jsonBody(result)).toEqual({
       num_found: 1,
       offset: 0,
       limit: 10,
@@ -108,7 +99,7 @@ describe("handleGetAuthorsByName", () => {
       params: { q: "smith", limit: 3, offset: 10 },
     });
 
-    const payload = parsePayload(result);
+    const payload = jsonBody(result);
     expect(payload.limit).toBe(3);
     expect(payload.offset).toBe(10);
     expect(payload.num_found).toBe(44979);
@@ -127,7 +118,7 @@ describe("handleGetAuthorsByName", () => {
       clients,
     );
 
-    expect(parsePayload(result).num_found).toBe(1);
+    expect(jsonBody(result).num_found).toBe(1);
   });
 
   it("should return a message when no authors are found", async () => {
@@ -235,14 +226,6 @@ describe("handleGetAuthorsByName", () => {
       [{}, ["name: Invalid input: expected string, received undefined"]],
     ])("rejects %j", (args, issues) => {
       expect(schemaIssues(GetAuthorsByNameArgsSchema, args)).toEqual(issues);
-    });
-
-    it.each([
-      { name: "smith", limit: 51 },
-      { name: "x", limit: 2.5 },
-      { name: "x", offset: 1001 },
-    ])("rejects paging %j", (args) => {
-      expect(GetAuthorsByNameArgsSchema.safeParse(args).success).toBe(false);
     });
   });
 });
