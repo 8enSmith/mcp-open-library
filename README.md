@@ -7,7 +7,7 @@
 [![Listed on clauderules.net](https://clauderules.net/api/badge/8ensmith-mcp-open-library)](https://clauderules.net/mcp/8ensmith-mcp-open-library)
 [![NPM](https://nodei.co/npm/mcp-open-library.png?mini=true)](https://npmjs.org/package/mcp-open-library)
 
-A Model Context Protocol (MCP) server for the Open Library API that enables AI assistants to search for book and author information.
+A Model Context Protocol (MCP) server for the Internet Archive's Open Library API that enables AI assistants to search for book and author information.
 
 <a href="https://glama.ai/mcp/servers/@8enSmith/mcp-open-library">
   <img width="380" height="200" src="https://glama.ai/mcp/servers/@8enSmith/mcp-open-library/badge" alt="mcp-open-library MCP server" />
