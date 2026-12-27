@@ -7,10 +7,12 @@ import { getBookCoverTool } from "./get-book-cover/index.js";
 import { getWorkTool } from "./get-work/index.js";
 import { getWorkEditionsTool } from "./get-work-editions/index.js";
 import { searchBooksTool } from "./search-books/index.js";
+import { searchInsideTool } from "./search-inside/index.js";
 import { ToolDefinition } from "./types.js";
 
 export const TOOLS: ToolDefinition[] = [
   searchBooksTool,
+  searchInsideTool,
   getBookByTitleTool,
   getBookByIdTool,
   getWorkTool,

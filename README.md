@@ -20,6 +20,7 @@ This project implements an MCP server that provides tools for AI assistants to i
 ## Features
 
 - **Book Search**: Search across titles, authors, subjects, places, people, publishers and ISBNs, with sorting and paging (`search_books`).
+- **Search Inside Books**: Search the full text of scanned books for a quote or phrase, with matching snippets and paging (`search_inside`).
 - **Book Search by Title**: Search for books using their title (`get_book_by_title`).
 - **Author Search by Name**: Search for authors using their name, with paging (`get_authors_by_name`).
 - **Get Author Details**: Retrieve detailed information for a specific author using their Open Library key (`get_author_info`).
@@ -52,7 +53,7 @@ will be fetched on first run:
 ```
 
 In Claude Desktop that goes in `claude_desktop_config.json`; other clients use the
-same shape. Restart the client and the nine tools below become available.
+same shape. Restart the client and the ten tools below become available.
 
 ### One-Click Install
 
@@ -114,6 +115,7 @@ npm run build
 This server implements the Model Context Protocol, which means it can be used by any MCP-compatible AI assistant or client e.g. [Claude Desktop](https://modelcontextprotocol.io/quickstart/user). The server exposes the following tools:
 
 - `search_books`: Search the catalogue by any combination of query, title, author, subject, place, person, publisher and ISBN
+- `search_inside`: Search the full text of scanned books for a quote or phrase
 - `get_book_by_title`: Search for book information by title
 - `get_authors_by_name`: Search for author information by name
 - `get_author_info`: Get detailed information for a specific author using their Open Library Author Key
@@ -175,6 +177,53 @@ The `search_books` tool accepts the following parameters:
 - At least one of `q`, `title`, `author`, `subject`, `place`, `person`, `publisher` or `isbn` — the request is rejected without one, since an unfiltered search matches the entire catalogue. `q` takes a free-form Solr query such as `subject:cyberpunk AND first_publish_year:[1980 TO 1990]`
 - `language`: Optional 3-letter MARC language code (e.g. `eng`, `fre`)
 - `sort`: Optional ordering — `new`, `old`, `random`, `key`, `rating`, `readinglog`, `want_to_read`, `currently_reading`, `already_read` or `title`. Omit for relevance
+- `limit`: Optional, 1–50, defaults to 10
+- `offset`: Optional, 0–1000, defaults to 0
+
+**Example `search_inside` input:**
+
+```json
+{
+  "query": "thanks for all the fish",
+  "limit": 1
+}
+```
+
+**Example `search_inside` output:**
+
+```json
+{
+  "num_found": 949,
+  "offset": 0,
+  "limit": 1,
+  "results": [
+    {
+      "title": "WISH YOU WERE HERE: THE OFFICIAL BIOGRAPHY OF DOUGLAS ADAMS.",
+      "authors": [{ "key": "OL5720260A", "name": "NICK WEBB" }],
+      "year": 2003,
+      "edition_key": "OL19401465M",
+      "work_key": "OL12751596W",
+      "archive_id": "wishyouwerehereo0000webb_j9p8",
+      "availability": "private",
+      "snippets": [
+        "some extraordinary mistake?’ So Long, and Thanks for All the Fish ‘What good are brains to a man? They only",
+        "anticipated the touching scene in So Long, and Thanks for All the Fish when Arthur Dent is hopelessly trying to"
+      ]
+    }
+  ]
+}
+```
+
+Pass `edition_key` to `get_book_by_id` (as an `olid`), `work_key` to `get_work` or `get_work_editions`, and an author's `key` to `get_author_info`. Scans that are not linked to an Open Library edition are returned without these keys. A `note` is included when the exact phrase was not found and the results match only its separate words.
+
+A result may only be quoting the text rather than being its original source. If the book you expect is missing, try a shorter fragment of the quote: a word split across two printed lines in a scan breaks an exact match.
+
+Searches can take 10 seconds or more. Open Library's full-text search is sometimes unavailable, in which case the tool returns an error rather than reporting no matches.
+
+The `search_inside` tool accepts the following parameters:
+
+- `query`: The text to find. Unquoted text is searched as one exact phrase; use double quotes to search for several phrases
+- `language`: Optional 3-letter MARC language code (e.g. `eng`, `fre`)
 - `limit`: Optional, 1–50, defaults to 10
 - `offset`: Optional, 0–1000, defaults to 0
 
