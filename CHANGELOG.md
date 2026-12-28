@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Fixed
+- `search_books`, `get_book_by_title` and `get_authors_by_name` no longer say nothing was found when `offset` is past the last match; they now report the total and suggest a smaller offset
 - The Docker image no longer crashes when a client connects
 
 ## [2.1.0] - 2026-12-28

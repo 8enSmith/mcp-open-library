@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { toErrorResult } from "../../utils/errors.js";
-import { jsonResult, textResult } from "../../utils/results.js";
+import { jsonResult } from "../../utils/results.js";
 import {
+  emptySearchResult,
   OpenLibrarySearchResponse,
   SEARCH_FIELDS,
   searchLimitSchema,
@@ -32,7 +33,11 @@ const handleGetBookByTitle: ToolHandler<
     );
 
     if (!response.data?.docs?.length) {
-      return textResult(`No books found matching title: "${title}"`);
+      return emptySearchResult(
+        response.data?.numFound,
+        offset,
+        `No books found matching title: "${title}"`,
+      );
     }
 
     return jsonResult(toSearchResults(response.data, limit, offset));

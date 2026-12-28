@@ -162,6 +162,25 @@ describe("handleGetBookByTitle", () => {
     });
   });
 
+  it("should report the total when the offset is past the last match", async () => {
+    get.mockResolvedValue({ data: { numFound: 42, docs: [] } });
+
+    const result = await invokeTool(
+      getBookByTitleTool,
+      { title: "Dune", offset: 500 },
+      clients,
+    );
+
+    expect(result).toEqual({
+      content: [
+        {
+          type: "text",
+          text: "No results at offset 500: the search has 42 matches in total. Use a smaller offset.",
+        },
+      ],
+    });
+  });
+
   it("should report the status code for API errors", async () => {
     const axiosError = new Error("Request failed");
     Object.defineProperty(axiosError, "isAxiosError", { value: true });

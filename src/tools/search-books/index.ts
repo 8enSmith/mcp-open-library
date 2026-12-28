@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { toErrorResult } from "../../utils/errors.js";
-import { jsonResult, textResult } from "../../utils/results.js";
+import { jsonResult } from "../../utils/results.js";
 import {
+  emptySearchResult,
   OpenLibrarySearchResponse,
   SEARCH_FIELDS,
   searchLanguageSchema,
@@ -123,7 +124,9 @@ const handleSearchBooks: ToolHandler<typeof SearchBooksArgsSchema> = async (
     );
 
     if (!response.data?.docs?.length) {
-      return textResult(
+      return emptySearchResult(
+        response.data?.numFound,
+        offset,
         `No books found matching: ${describeCriteria({ ...criteria, language })}`,
       );
     }

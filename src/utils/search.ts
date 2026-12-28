@@ -1,4 +1,7 @@
+import { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
+
+import { textResult } from "./results.js";
 
 export const SEARCH_FIELDS = [
   "key",
@@ -189,6 +192,18 @@ export function toBookInfo(doc: OpenLibraryDoc): BookInfo {
   }
 
   return bookInfo;
+}
+
+export function emptySearchResult(
+  total: number | undefined,
+  offset: number,
+  noMatchesText: string,
+): CallToolResult {
+  return textResult(
+    total
+      ? `No results at offset ${offset}: the search has ${total} matches in total. Use a smaller offset.`
+      : noMatchesText,
+  );
 }
 
 export function toSearchResults(
