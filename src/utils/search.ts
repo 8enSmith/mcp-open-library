@@ -25,6 +25,16 @@ export const DEFAULT_SEARCH_LIMIT = 10;
 export const MAX_SEARCH_LIMIT = 50;
 export const MAX_SEARCH_OFFSET = 1000;
 
+export const searchLanguageSchema = z
+  .string()
+  .regex(/^[a-z]{3}$/, {
+    message:
+      "language must be a lowercase 3-letter MARC code, e.g. eng, fre, spa",
+  })
+  .describe(
+    "Restrict results to a language, as a 3-letter MARC code (e.g. eng, fre, spa).",
+  );
+
 export const searchLimitSchema = z
   .number()
   .int()

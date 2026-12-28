@@ -97,6 +97,48 @@ exports[`createServer > ListTools > matches the published tool schemas 1`] = `
       "openWorldHint": true,
       "readOnlyHint": true,
     },
+    "description": "Search the full text of scanned books for a quote or phrase, e.g. to find which books contain it. To find a book by title, author or subject use \`search_books\`, which is much faster: a search here can take 10 seconds or more. Returns at most \`limit\` results (default 10) with \`num_found\`, the total number of matches; page through them with \`offset\`. Each result has up to 2 text \`snippets\` and, where known, the scan's \`availability\` (e.g. \`open\`, \`borrow_available\`, \`private\`). A \`note\` appears when the exact phrase was not found and the results match only its separate words. A result may only be quoting the text, so do not assume any result is the original source. If the likely source is missing, search again with shorter fragments of 4-6 words from different parts of the quote: a word split across two printed lines in a scan breaks an exact match. If you recognise the quote, check the suspected book with \`search_books\`. Pass \`edition_key\` to \`get_book_by_id\` as \`{ idType: "olid" }\`, \`work_key\` to \`get_work\` or \`get_work_editions\`, and an author's \`key\` to \`get_author_info\`. Results without these keys are scans not linked to an Open Library edition; look them up by title with \`search_books\`.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "language": {
+          "description": "Restrict results to a language, as a 3-letter MARC code (e.g. eng, fre, spa).",
+          "pattern": "^[a-z]{3}$",
+          "type": "string",
+        },
+        "limit": {
+          "default": 10,
+          "description": "Maximum number of results to return (1-50, default 10).",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "offset": {
+          "default": 0,
+          "description": "Number of results to skip, for paging through the total reported as num_found (0-1000, default 0).",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "query": {
+          "description": "The text to find inside books, e.g. a remembered quote. Unquoted text is searched as one exact phrase, falling back to its separate words when nothing matches. Use double quotes to search for several phrases, e.g. "United Nations" "world hunger".",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_inside",
+    "title": "Search inside books",
+  },
+  {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
     "description": "Search for a book by its title on Open Library. Returns at most \`limit\` results (default 10) together with \`num_found\`, the total number of matches; page through them with \`offset\`. Each result carries \`best_edition\` — one edition of the work, with its \`isbn_13\`/\`isbn_10\` where Open Library has them, and its \`edition_key\`, which can be passed to \`get_book_by_id\` as \`{ idType: "olid" }\` for that edition's full record. Each result's \`open_library_work_key\` can be passed to \`get_work\` for the work's description, subjects and authors, or to \`get_work_editions\` to list its editions.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

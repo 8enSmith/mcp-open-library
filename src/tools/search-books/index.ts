@@ -5,6 +5,7 @@ import { jsonResult, textResult } from "../../utils/results.js";
 import {
   OpenLibrarySearchResponse,
   SEARCH_FIELDS,
+  searchLanguageSchema,
   searchLimitSchema,
   searchOffsetSchema,
   toSearchResults,
@@ -65,16 +66,7 @@ export const SearchBooksArgsSchema = z
       .min(1)
       .optional()
       .describe("Search by ISBN-10 or ISBN-13."),
-    language: z
-      .string()
-      .regex(/^[a-z]{3}$/, {
-        message:
-          "language must be a lowercase 3-letter MARC code, e.g. eng, fre, spa",
-      })
-      .optional()
-      .describe(
-        "Restrict results to a language, as a 3-letter MARC code (e.g. eng, fre, spa).",
-      ),
+    language: searchLanguageSchema.optional(),
     sort: z
       .enum(SORT_VALUES)
       .optional()

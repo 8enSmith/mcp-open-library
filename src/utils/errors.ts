@@ -7,6 +7,13 @@ export function isNotFound(error: unknown): boolean {
   return axios.isAxiosError(error) && error.response?.status === 404;
 }
 
+export function isTimeout(error: unknown): boolean {
+  return (
+    axios.isAxiosError(error) &&
+    (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT")
+  );
+}
+
 export function describeError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const { status, statusText } = error.response ?? {};

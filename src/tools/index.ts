@@ -7,5 +7,6 @@ export * from "./get-book-by-id/index.js";
 export * from "./get-work/index.js";
 export * from "./get-work-editions/index.js";
 export * from "./search-books/index.js";
+export * from "./search-inside/index.js";
 export * from "./registry.js";
 export * from "./types.js";
