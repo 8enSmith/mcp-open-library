@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `search_inside`, which searches the full text of scanned books for a quote or phrase
 
+## [2.0.1] - 2026-12-28
+### Changed
+- Updated `axios` to `1.22.0` in the lockfile, which drops its `proxy-from-env` dependency
+
 ## [2.0.0] - 2026-12-21
 ### Added
 - Support for MCP protocol revision 2026-07-28. Clients using the 2025 handshake still connect as before
