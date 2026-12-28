@@ -141,6 +141,25 @@ describe("handleGetAuthorsByName", () => {
     ]);
   });
 
+  it("should report the total when the offset is past the last match", async () => {
+    get.mockResolvedValue({ data: { numFound: 42, docs: [] } });
+
+    const result = await invokeTool(
+      getAuthorsByNameTool,
+      { name: "Herbert", offset: 500 },
+      clients,
+    );
+
+    expect(result).toEqual({
+      content: [
+        {
+          type: "text",
+          text: "No results at offset 500: the search has 42 matches in total. Use a smaller offset.",
+        },
+      ],
+    });
+  });
+
   it("should report the status for Axios errors with a response", async () => {
     const mockConfig = createMockConfig();
     get.mockRejectedValue(

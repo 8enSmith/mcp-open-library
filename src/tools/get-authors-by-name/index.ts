@@ -1,8 +1,12 @@
 import { z } from "zod";
 
 import { toErrorResult } from "../../utils/errors.js";
-import { jsonResult, textResult } from "../../utils/results.js";
-import { searchLimitSchema, searchOffsetSchema } from "../../utils/search.js";
+import { jsonResult } from "../../utils/results.js";
+import {
+  emptySearchResult,
+  searchLimitSchema,
+  searchOffsetSchema,
+} from "../../utils/search.js";
 import { defineTool, READ_ONLY_LOOKUP, ToolHandler } from "../types.js";
 
 import {
@@ -32,7 +36,11 @@ const handleGetAuthorsByName: ToolHandler<
     );
 
     if (!response.data?.docs?.length) {
-      return textResult(`No authors found matching name: "${authorName}"`);
+      return emptySearchResult(
+        response.data?.numFound,
+        offset,
+        `No authors found matching name: "${authorName}"`,
+      );
     }
 
     const results: AuthorInfo[] = response.data.docs.map((doc) => ({

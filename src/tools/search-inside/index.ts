@@ -2,12 +2,9 @@ import { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { isTimeout, toErrorResult } from "../../utils/errors.js";
+import { errorTextResult, jsonResult } from "../../utils/results.js";
 import {
-  errorTextResult,
-  jsonResult,
-  textResult,
-} from "../../utils/results.js";
-import {
+  emptySearchResult,
   searchLanguageSchema,
   searchLimitSchema,
   searchOffsetSchema,
@@ -109,15 +106,11 @@ const handleSearchInside: ToolHandler<typeof SearchInsideArgsSchema> = async (
     }
 
     const total = data.hits?.total ?? hits.length;
-    if (total === 0) {
-      return textResult(
-        `No books found containing: ${query}${language ? ` (language: ${language})` : ""}`,
-      );
-    }
-
     if (hits.length === 0) {
-      return textResult(
-        `No results at offset ${offset}: the search has ${total} matches in total. Use a smaller offset.`,
+      return emptySearchResult(
+        total,
+        offset,
+        `No books found containing: ${query}${language ? ` (language: ${language})` : ""}`,
       );
     }
 
