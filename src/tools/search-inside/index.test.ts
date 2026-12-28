@@ -157,6 +157,11 @@ describe("handleSearchInside", () => {
       new AxiosError("timeout of 30000ms exceeded", AxiosError.ECONNABORTED),
       "no response within 30 seconds",
     ],
+    [
+      "a socket timeout",
+      new AxiosError("connect ETIMEDOUT", AxiosError.ETIMEDOUT),
+      "no response within 30 seconds",
+    ],
   ])("reports search as unavailable on %s", async (_, response, reason) => {
     expect(await search(response)).toEqual({
       isError: true,
